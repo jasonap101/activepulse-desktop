@@ -1,7 +1,7 @@
 {
   "name": "activepulse-desktop",
   "productName": "ActivePulse",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Daily check-ins, insights, meals, body goals and reflection.",
   "author": "Jason Apsokardu",
   "main": "main.js",
@@ -21,7 +21,9 @@
       "output": "dist"
     },
     "win": {
-      "target": "nsis",
+      "target": [
+        "nsis"
+      ],
       "icon": "build/icon.ico"
     },
     "nsis": {
@@ -48,6 +50,18 @@
       "icon": "build/icon.png",
       "category": "Utility",
       "artifactName": "ActivePulse.${ext}"
+    },
+    "appx": {
+      "identityName": "ActivePulse.ActivePulse",
+      "publisher": "CN=D40F839E-100F-472E-ABE2-3DCB8BC526CB",
+      "publisherDisplayName": "ActivePulse",
+      "applicationId": "ActivePulse",
+      "displayName": "ActivePulse",
+      "backgroundColor": "#fafaf8",
+      "languages": [
+        "en-US"
+      ],
+      "artifactName": "ActivePulse-Store.${ext}"
     }
   }
 }
