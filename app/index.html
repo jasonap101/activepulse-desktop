@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ActivePulse</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#3a3632">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="config.js"></script>
+<script src="vendor/supabase.js" onerror="window.supabase=null"></script>
+<script>
+/* Native storage backup: mirrors localStorage into Capacitor Preferences so data survives WebView cache clears. */
+(function(){var P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Preferences;if(!P)return;
+ var keys=['pulse.entries','pulse.meals','pulse.refl','pulse.body'],set=Storage.prototype.setItem;
+ Storage.prototype.setItem=function(k,v){set.call(this,k,v);if(this===window.localStorage&&keys.indexOf(k)>=0)P.set({key:k,value:String(v)}).catch(function(){})};
+ var empty=keys.every(function(k){return !localStorage.getItem(k)});
+ if(empty&&!sessionStorage.getItem('pulse.restored')){Promise.all(keys.map(function(k){return P.get({key:k})})).then(function(r){var any=false;
+  r.forEach(function(x,i){if(x&&x.value){set.call(localStorage,keys[i],x.value);any=true}});sessionStorage.setItem('pulse.restored','1');if(any)location.reload()}).catch(function(){})}})();
+</script>
+<style>
+/* VOICE: calm, private, a little warm — a pocket coach, not a clinic
+   IDEA: a pocket field journal: one check-in a day, patterns surface like ink on a page
+   PICTURE: the check-in itself (big dials + habit chips), and the mood line that grows over time
+   COLOUR and TYPE: charcoal header band, warm off-white page, taupe accent, stone support; system fonts
+   LAYOUT: one column for the phone, sticky bottom tab bar, cards stacked by importance */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fafaf8,#161514);--ink:light-dark(#262421,#ece9e4);--mute:light-dark(#77716a,#a29c94);
+ --plum:light-dark(#3a3632,#24221f);--plumInk:#f2efea;--card:light-dark(#f0eee9,#201e1c);--line:light-dark(#dedad3,#35322e);
+ --coral:light-dark(#5c5248,#cfc4b6);--lilac:light-dark(#a89d90,#7d746a);--good:light-dark(#4f6b52,#9fbf9f);--bad:light-dark(#8c5a4a,#d4a090)}
+.slot{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:8px;align-items:center;margin:6px 0}
+.slot span{font-size:14px;color:var(--mute)}
+.slot input,.gin{width:100%;font:16px system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px}
+details.day{border-top:1px solid var(--line);padding:6px 0}details.day summary{font:600 17px system-ui,sans-serif;min-height:44px;display:flex;align-items:center;cursor:pointer}
+.gl{list-style:none;padding:0;margin:8px 0}.gl li{display:flex;gap:10px;align-items:center;min-height:44px;border-bottom:1px solid var(--line)}
+.gl li.done span{text-decoration:line-through;color:var(--mute)}.gl input[type=checkbox]{width:22px;height:22px;accent-color:var(--coral)}
+.gl button{margin-left:auto;background:none;border:0;color:var(--mute);font-size:20px;min-width:44px;min-height:44px;cursor:pointer}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px;margin-top:10px}
+.grid2 label,.fl{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+select,.grid2 input,.fl input{width:100%;font:16px system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}.seg button{min-height:40px;padding:0 14px;border:0;background:var(--bg);color:var(--ink);font:500 14px system-ui;cursor:pointer}.seg button[aria-pressed=true]{background:var(--coral);color:var(--bg)}
+.big{font:700 clamp(40px,13vw,56px)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.mrow{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;margin:8px 0;font-size:14px}
+.mbar{height:10px;border-radius:6px;background:var(--line);overflow:hidden}.mbar i{display:block;height:100%;background:var(--coral)}
+.mrow b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.kv div{background:var(--bg);border-radius:12px;padding:8px 10px}.kv b{display:block;font:600 18px system-ui,sans-serif;font-variant-numeric:tabular-nums}.kv span{font-size:12px;color:var(--mute)}
+.note{font-size:14px;background:var(--bg);border-radius:12px;padding:10px 12px;margin:8px 0}
+.ex{width:100%;border-collapse:collapse;font-size:15px}.ex td{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top}.ex td:last-child{text-align:right;white-space:nowrap;color:var(--mute);padding-left:8px}
+.prog{border:1.5px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}.prog.rec{border-color:var(--coral)}
+.prog summary{cursor:pointer;list-style:none;min-height:44px}.prog summary::-webkit-details-marker{display:none}
+.src a{color:var(--ink)}
+.acct{min-width:44px;min-height:44px;border-radius:999px;border:1.5px solid rgba(255,255,255,.35);background:none;color:var(--plumInk);display:grid;place-items:center;cursor:pointer}
+.acct.on{background:rgba(255,255,255,.18)}
+.fl{margin:10px 0}.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:10px 0}.chk input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--coral)}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}.qr{background:#fff;border-radius:12px;padding:10px;width:200px;height:200px;margin:10px auto;display:block}
+.code{font:600 22px/1 system-ui,sans-serif;letter-spacing:.3em;text-align:center}
+.webad{display:none;margin:18px 0 8px;min-height:100px;text-align:center}.webad.on{display:block}.webad small{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
+
+#welcome{position:fixed;inset:0;z-index:30;background:var(--bg);display:grid;place-items:center;padding:24px max(24px,env(safe-area-inset-left)) calc(24px + env(safe-area-inset-bottom))}
+#welcome .wbox{width:100%;max-width:400px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+#welcome svg{margin:0 auto 6px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+#welcome h1{font-size:40px}#welcome .wtag{color:var(--mute);margin:0 0 14px;font-size:17px}
+.wskip{background:none;border:0;color:var(--ink);font:500 15px system-ui,sans-serif;text-decoration:underline;min-height:44px;cursor:pointer}
+.wfine{font-size:13px;color:var(--mute);margin:6px 0 0}.wfine a{color:var(--ink)}
+.prompt{font:500 21px/1.35 system-ui,sans-serif;margin:6px 0 14px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+body.ad{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:"Segoe UI Variable Display","SF Pro Display",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
+header{background:var(--plum);color:var(--plumInk);padding:calc(18px + env(safe-area-inset-top)) 18px 22px}
+header h1{font-size:30px;font-weight:700}
+header p{margin:4px 0 0;opacity:.8;font-size:14px}
+main{max-width:640px;margin:0 auto;padding:16px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border-radius:18px;padding:16px;margin-bottom:14px}
+.card h2{font-size:20px;margin-bottom:8px}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.muted{color:var(--mute);font-size:14px}
+.dial{margin:14px 0 18px}
+.dial .row b{font-family:system-ui,sans-serif;font-size:26px;font-variant-numeric:tabular-nums}
+.dial label{font-weight:600}
+input[type=range]{width:100%;height:44px;accent-color:var(--coral);margin:0}
+input[type=date],textarea{width:100%;font:16px system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+textarea{min-height:90px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:500 15px system-ui,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--coral);border-color:var(--coral);color:var(--bg)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--lilac);outline-offset:2px}
+.btn{width:100%;min-height:52px;border:0;border-radius:14px;background:var(--coral);color:var(--bg);font:600 17px system-ui,sans-serif;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line);font-size:15px;min-height:44px}
+.btns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.toast{min-height:22px;margin-top:10px;font-size:14px;color:var(--good)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--plum);color:var(--plumInk);border-radius:16px;padding:12px}
+.stat b{display:block;font:700 clamp(24px,8vw,34px) system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;opacity:.85}
+.fig{position:relative;height:200px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.ins{border-left:4px solid var(--lilac);padding-left:12px;margin:0 0 4px}
+.ins h3{font-size:18px;margin-bottom:6px}
+.ins p{margin:6px 0}
+.ins .tip{background:var(--bg);border-radius:12px;padding:10px 12px;font-size:15px}
+.ins .sci{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--line);color:var(--ink);margin-bottom:6px}
+.up{color:var(--good)}.down{color:var(--bad)}
+.hist{display:flex;flex-direction:column;gap:10px}
+.hist .card{margin:0}
+.hist .nums{font-variant-numeric:tabular-nums;font-size:14px;color:var(--mute)}
+.ai{white-space:pre-wrap}
+.demo{display:none;background:var(--coral);color:var(--bg);font-size:13px;font-weight:600;text-align:center;padding:6px}
+.demo.on{display:block}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--plum);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
+nav button{min-height:52px;border:0;background:none;color:var(--plumInk);opacity:.65;font:600 12px system-ui,sans-serif;border-radius:12px;cursor:pointer}
+nav button[aria-current=true]{opacity:1;background:rgba(255,255,255,.12)}
+nav button svg{display:block;margin:0 auto 2px;width:22px;height:22px}
+.help{border:1.5px solid var(--coral)}
+@media(prefers-reduced-motion:no-preference){.view.on{animation:fade .25s ease}@keyframes fade{from{opacity:0;transform:translateY(6px)}}}
+[hidden]{display:none!important}
+
+/* ---------- Desktop layout (wide screens + installed desktop app) ---------- */
+@media (min-width:1000px){
+ body{padding:0 0 0 232px}body.ad{padding-bottom:0}
+ header{position:fixed;top:0;left:0;width:232px;z-index:6;padding:26px 18px 10px;background:transparent}
+ header h1{font-size:28px}header p{display:none}
+ nav{top:0;bottom:0;left:0;right:auto;width:232px;grid-template-columns:1fr;grid-auto-rows:min-content;align-content:start;gap:4px;padding:104px 12px 12px}
+ nav button{display:flex;align-items:center;gap:12px;padding:0 14px;font-size:15px;text-align:left;min-height:48px}
+ nav button svg{margin:0;flex:none}nav button:hover{opacity:1;background:rgba(255,255,255,.07)}
+ #installBtn{position:fixed;left:12px;bottom:44px;width:208px;z-index:7;justify-content:center}
+ #instSheet{place-items:center!important}#instSheet>.card{border-radius:20px!important}
+ nav::after{content:"Ctrl+1–6 to switch · Ctrl+S to save";position:absolute;bottom:16px;left:20px;right:12px;font:12px system-ui,sans-serif;color:var(--plumInk);opacity:.45}
+ .demo{margin-left:0}
+ main{max-width:1240px;padding:36px clamp(24px,3vw,48px) 48px}
+ .card{padding:22px;border-radius:20px}.card h2{font-size:22px}
+ .chip:hover,.btn.ghost:hover{border-color:var(--coral)}.btn:hover{filter:brightness(1.08)}
+ .view.on>.card,#insights>.card,#hist>.card{margin:0}
+ #v-today.on,#v-meals.on,#v-body.on,#v-reflect.on{display:grid;gap:20px;align-items:start}
+ #v-today.on{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}#v-today>.card:first-child{grid-row:span 3}
+ #v-today #dials{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
+ #v-insights.on{display:flex;flex-direction:column;gap:20px}#v-insights .stats{margin:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+ #v-insights .fig{height:300px}
+ #insights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}#insights>.help{grid-column:1/-1}
+ #v-meals.on{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}#v-meals>.card:first-child{grid-row:span 3}#v-meals>p,#v-meals>.webad{grid-column:1/-1}
+ #v-body.on{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#v-body>.card:nth-child(3),#v-body>.src,#v-body>.webad{grid-column:1/-1}
+ #progs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
+ #v-reflect.on{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}#v-reflect>.card:first-child{grid-row:span 4}#v-reflect>h2{margin:0!important}
+ #v-reflect #rText{min-height:260px}
+ #v-history.on{display:flex;flex-direction:column;gap:20px}#hist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+ #v-account.on{max-width:640px;margin:0 auto}#v-account .card{margin-bottom:20px}
+}
+@media (min-width:1400px){#hist,#insights{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header>
+ <div class="row"><h1>ActivePulse</h1><span class="row" style="gap:8px"><button id="installBtn" class="chip" hidden style="background:none;color:var(--plumInk);border-color:rgba(255,255,255,.35)">Install ActivePulse</button><button id="acctBtn" class="acct" aria-label="Account"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button></span></div>
+ <p id="sub">Check in daily. Your patterns turn into advice.</p>
+</header>
+<div class="demo" id="demoBar">Showing sample data · your real entries are untouched</div>
+<main>
+
+<section class="view on" id="v-today">
+ <div class="card">
+  <div class="row"><h2>Daily check-in</h2></div>
+  <input type="date" id="date" aria-label="Date">
+  <div id="dials"></div>
+  <h3 style="font-size:17px;margin:6px 0 10px">What did today include?</h3>
+  <div class="chips" id="habits"></div>
+  <h3 style="font-size:17px;margin:18px 0 8px">Note <span class="muted">(optional)</span></h3>
+  <textarea id="note" placeholder="What stood out? A win, a worry, a thought…"></textarea>
+  <div style="margin-top:14px"><button class="btn" id="save">Save check-in</button></div>
+  <div class="toast" id="toast" role="status"></div>
+ </div>
+ <div class="card" id="nudge" hidden></div>
+ <div class="card" id="remCard" hidden><div class="row"><h2>Daily reminder</h2><button class="chip" id="remBtn" aria-pressed="false">Off</button></div>
+  <label class="fl">Remind me at<input id="remTime" type="time" value="20:30"></label><div class="toast" id="remMsg" role="status"></div></div>
+</section>
+
+<section class="view" id="v-insights">
+ <div class="stats" id="stats"></div>
+ <div class="card">
+  <div class="row"><h2>Last 30 days</h2></div>
+  <div class="fig"><svg id="chart" role="img" aria-label="Mood and energy over time"></svg></div>
+  <div class="legend"><span><i style="background:var(--coral)"></i>Mood</span><span><i style="background:var(--lilac)"></i>Energy</span><span><i style="background:var(--mute)"></i>Stress</span></div>
+ </div>
+ <div id="insights"></div>
+ <div class="card" id="aiCard" hidden>
+  <h2>Deeper read from your AI coach</h2>
+  <p class="muted">Sends a summary of your stats and recent notes to the AI coach for a personalized read. Requires a signed-in account.</p>
+  <button class="btn" id="aiBtn">Analyze my patterns</button>
+  <div class="ai" id="aiOut" style="margin-top:12px"></div>
+ </div>
+ <div class="webad" data-v="insights"></div>
+ <p class="muted" style="padding:0 4px">These are correlations in your own data, not proof of cause. Treat each one as an experiment worth trying. Not medical advice.</p>
+</section>
+
+<section class="view" id="v-meals">
+ <div class="card">
+  <div class="row"><h2>This week's meals</h2><button class="chip" id="clearWeek">Clear week</button></div>
+  <p class="muted" style="margin:0 0 6px">Tap a day to plan it. Saves as you type.</p>
+  <div id="week"></div>
+ </div>
+ <div class="card">
+  <h2>Grocery list</h2>
+  <form id="gForm" class="row" style="gap:8px"><input class="gin" id="gIn" placeholder="Add an item" autocomplete="off"><button class="chip" type="submit">Add</button></form>
+  <ul class="gl" id="gList"></ul>
+  <button class="btn ghost" id="gClear">Remove checked items</button>
+ </div>
+ <div class="card" id="mealAi" hidden>
+  <h2>Plan my week with AI</h2>
+  <p class="muted" style="margin-top:0">Tell it what matters (diet, budget, time, goals). It fills empty slots and builds a grocery list.</p>
+  <textarea id="mealPrefs" placeholder="e.g. high protein, under $80, 30-min dinners, no pork"></textarea>
+  <div style="margin-top:10px"><button class="btn" id="mealBtn">Fill my week</button></div>
+  <div class="toast" id="mealOut" role="status"></div>
+ </div>
+ <div class="webad" data-v="meals"></div>
+ <p class="muted" style="padding:0 4px">Tip: tap “Home-cooked meal” in your daily check-in, and Insights will show whether cooking at home affects your mood.</p>
+</section>
+
+<section class="view" id="v-body">
+ <div class="card">
+  <div class="row"><h2>Your body &amp; goal</h2><div class="seg" id="units"><button data-u="us">lb · ft</button><button data-u="metric">kg · cm</button></div></div>
+  <div class="grid2">
+   <label>Sex (for the formula)<select id="bSex"><option value="m">Male</option><option value="f">Female</option></select></label>
+   <label>Age<input id="bAge" type="number" inputmode="numeric" min="13" max="100"></label>
+   <label id="hUS"><span>Height</span><span class="row" style="gap:6px"><input id="bFt" type="number" inputmode="numeric" placeholder="ft" aria-label="Feet"><input id="bIn" type="number" inputmode="decimal" placeholder="in" aria-label="Inches"></span></label>
+   <label id="hM" hidden>Height (cm)<input id="bCm" type="number" inputmode="decimal"></label>
+   <label><span>Weight (<span id="wU">lb</span>)</span><input id="bWt" type="number" inputmode="decimal"></label>
+   <label style="grid-column:1/-1">Daily activity (be honest; most people pick too high)<select id="bAct">
+    <option value="1.2">Sedentary: desk job, little exercise</option><option value="1.375">Light: 1–3 workouts a week</option><option value="1.55">Moderate: 3–5 workouts a week</option><option value="1.725">Very active: 6–7 hard sessions</option><option value="1.9">Extreme: physical job plus training</option></select></label>
+   <label>Body type<select id="bType"><option value="">Not sure</option><option value="ecto">Ectomorph (lean, hard to gain)</option><option value="meso">Mesomorph (athletic, gains easily)</option><option value="endo">Endomorph (rounder, gains fat easily)</option></select></label>
+   <label>Lifting experience<select id="bExp"><option value="beg">Beginner (&lt;1 yr)</option><option value="int">Intermediate (1–3 yrs)</option><option value="adv">Advanced (3+ yrs)</option></select></label>
+   <label>Days to train<select id="bDays"><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+   <label>Equipment<select id="bEq"><option value="0">Full gym</option><option value="1">Home dumbbells</option><option value="2">Bodyweight only</option></select></label>
+  </div>
+  <h3 style="font-size:17px;margin:16px 0 8px">Goal</h3>
+  <div class="chips" id="goals">
+   <button class="chip" data-g="lose" aria-pressed="false">Lose weight</button><button class="chip" data-g="cut" aria-pressed="false">Cut (lean out)</button><button class="chip" data-g="maintain" aria-pressed="false">Maintain / recomp</button><button class="chip" data-g="bulk" aria-pressed="false">Bulk (build muscle)</button><button class="chip" data-g="gain" aria-pressed="false">Gain weight</button>
+  </div>
+ </div>
+ <div class="card" id="targets"><p class="muted">Fill in your profile and pick a goal to see your calorie and macro targets.</p></div>
+ <div class="card"><h2>Workout routines</h2><p class="muted" style="margin:0">Exercises switch to match your equipment. The best match for your goal, schedule and experience is marked. Tap any routine to open it.</p><div id="progs"></div>
+  <div class="note"><b>How to progress:</b> pick a weight you can lift for the low end of the rep range with 1–3 reps left in the tank. When you hit the top of the range on every set, add a little weight next time.</div></div>
+ <div class="card"><h2>Weigh-ins</h2><p class="muted" style="margin:0 0 8px">Weigh in 3 or more times a week, first thing in the morning. The trend matters, not single days.</p>
+  <form id="wForm" class="row" style="gap:8px"><input class="gin" id="wIn" type="number" inputmode="decimal" step="0.1" placeholder="Today's weight"><button class="chip" type="submit">Log</button></form>
+  <div id="wTrend"></div><ul class="gl" id="wList"></ul></div>
+ <div class="card" id="bodyAi" hidden><h2>Personalize with AI</h2><p class="muted" style="margin-top:0">The AI reads your targets, routine and recent sleep, energy and stress, then tailors a week for you.</p>
+  <textarea id="bExtra" placeholder="Anything else? Injuries, schedule, foods you love or avoid, sports…"></textarea>
+  <div style="margin-top:10px"><button class="btn" id="bAiBtn">Build my plan</button></div><div class="ai" id="bAiOut" style="margin-top:12px"></div></div>
+ <div class="webad" data-v="body"></div>
+ <div class="card src"><h2 style="font-size:17px">How the numbers are built</h2>
+  <p class="muted">Calories start from the Mifflin–St Jeor equation, which predicts resting metabolism within 10% for about 82% of adults. That number is multiplied by your activity level. Fat loss is capped at about 1–2 lb a week, with floors of 1,200 calories (women) and 1,500 (men). Bulks use a 5–15% surplus by experience. Protein follows ISSN ranges (1.4–2.0 g/kg, higher when cutting). Routines follow the 2026 ACSM guidance: train each muscle at least twice a week, about 10 sets per muscle weekly for growth. Body types are treated as loose tendencies, not rules. Not medical advice. Check with a doctor if you're pregnant, have a health condition, or have a history of disordered eating.</p>
+  <p style="font-size:14px;margin:0"><a href="https://pubmed.ncbi.nlm.nih.gov/23631843/">Mifflin–St Jeor accuracy</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5477153/">ISSN protein</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/28630601/">ISSN diets &amp; body comp</a> · <a href="https://acsm.org/resistance-training-guidelines-update/">ACSM 2026</a> · <a href="https://www.health.harvard.edu/staying-healthy/calorie-deficit-explained-is-it-a-safe-sustainable-approach-to-weight-loss">Harvard: safe deficits</a> · <a href="https://www.acefitness.org/resources/everyone/blog/5078/the-truth-about-eating-and-training-with-an-endomorph-body-type/">ACE on body types</a></p></div>
+</section>
+
+<section class="view" id="v-reflect">
+ <div class="card">
+  <span class="tag" id="rDate"></span>
+  <p class="prompt" id="rPrompt"></p>
+  <button class="chip" id="rNext" style="margin-bottom:12px">Different prompt</button>
+  <textarea id="rText" placeholder="Write freely. There are no wrong answers." style="min-height:140px"></textarea>
+  <div class="dial"><div class="row"><label for="rPeace">Sense of peace or connection today</label><b id="rPeaceO"></b></div>
+   <input type="range" id="rPeace" min="1" max="10" step="1" value="5">
+   <div class="row muted"><span>Distant</span><span>Deeply connected</span></div></div>
+  <button class="btn" id="rSave">Save reflection</button>
+  <div class="toast" id="rToast" role="status"></div>
+ </div>
+ <div class="card" id="rStats" hidden></div>
+ <h2 style="font-size:20px;margin:18px 4px 10px">Past reflections</h2>
+ <div class="hist" id="rList"></div>
+</section>
+
+<div id="welcome" hidden>
+ <div class="wbox">
+  <svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#3a3632"/><path d="M9 34h12l4-11 7 21 5-14 3 4h15" fill="none" stroke="#cfc4b6" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="55" cy="34" r="3.5" fill="#f2efea"/></svg>
+  <h1 id="wName">ActivePulse</h1>
+  <p class="wtag">Track your mood, meals, body and reflection. See what actually moves the needle.</p>
+  <button class="btn" id="wCreate">Create account</button>
+  <button class="btn ghost" id="wLogin">Log in</button>
+  <button class="wskip" id="wSkip">Continue without an account</button>
+  <p class="wfine">Accounts are protected with 2-step verification. By continuing you agree to the <a href="terms.html">Terms of Use</a> and <a class="polLink" href="privacy.html">Privacy Policy</a>.</p>
+ </div>
+</div>
+<div id="instSheet" hidden style="position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:grid;place-items:end center">
+ <div class="card" style="max-width:480px;width:100%;margin:0;border-radius:20px 20px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))">
+  <div class="row"><h2>Install ActivePulse</h2><button class="chip" id="instClose">Close</button></div>
+  <p class="muted" style="margin-top:0">Free. It works offline and opens like a normal app.</p>
+  <div id="instSteps"></div>
+ </div>
+</div>
+<section class="view" id="v-account">
+ <div class="card" id="acNo" hidden><h2>Accounts unavailable</h2><p class="muted">The account service isn't configured in this build. Everything still works and is saved on this phone.</p></div>
+ <div id="acOut" hidden>
+  <div class="card">
+   <div class="seg" id="acTabs" style="margin-bottom:6px"><button data-t="up" aria-pressed="true">Create account</button><button data-t="in" aria-pressed="false">Log in</button></div>
+   <p class="muted" style="margin:8px 0 0">An account is optional. It adds encrypted cloud backup and AI coaching. Every account is protected with 2-step verification.</p>
+   <form id="fUp">
+    <label class="fl">Email<input id="upEmail" type="email" autocomplete="email" required></label>
+    <label class="fl">Password (10+ characters)<input id="upPw" type="password" autocomplete="new-password" minlength="10" required></label>
+    <label class="fl">Confirm password<input id="upPw2" type="password" autocomplete="new-password" minlength="10" required></label>
+    <label class="chk"><input type="checkbox" id="upAge" required><span>I am 18 or older.</span></label>
+    <label class="chk"><input type="checkbox" id="upHealth" required><span>I give explicit consent for ActivePulse to store my wellbeing, health, body and spiritual reflection data in my cloud backup, and to send the summaries I choose to the AI provider when I tap an AI button. I can withdraw by deleting my account.</span></label>
+    <label class="chk"><input type="checkbox" id="upPol" required><span>I agree to the <a href="terms.html" style="color:var(--ink)">Terms of Use</a> and have read the <a class="polLink" href="privacy.html" style="color:var(--ink)">Privacy Policy</a>.</span></label>
+    <button class="btn" type="submit">Create account</button>
+   </form>
+   <form id="fIn" hidden>
+    <label class="fl">Email<input id="inEmail" type="email" autocomplete="email" required></label>
+    <label class="fl">Password<input id="inPw" type="password" autocomplete="current-password" required></label>
+    <button class="btn" type="submit">Log in</button>
+    <button class="btn ghost" type="button" id="forgot" style="margin-top:10px">Forgot password</button>
+   </form>
+   <div class="err" id="acErr" role="alert"></div><div class="toast" id="acMsg" role="status"></div>
+  </div>
+ </div>
+ <div class="card" id="acMfa" hidden>
+  <span class="tag">Step 2 of 2</span><h2 id="mfaTitle">Set up 2-step verification</h2>
+  <div id="mfaEnroll" hidden>
+   <p>1. Open an authenticator app (Google Authenticator, Microsoft Authenticator, Authy, or the iPhone Passwords app).<br>2. Scan this code, or enter the key below.<br>3. Type the 6-digit code it shows.</p>
+   <img class="qr" id="mfaQr" alt="2-step verification QR code">
+   <p class="muted" style="text-align:center;word-break:break-all">Key: <b id="mfaSecret"></b> <button class="chip" type="button" id="mfaCopy">Copy</button></p>
+  </div>
+  <p id="mfaAsk" hidden>Enter the 6-digit code from your authenticator app.</p>
+  <form id="fMfa"><input id="mfaCode" class="gin code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required>
+   <button class="btn" type="submit" style="margin-top:10px">Verify</button></form>
+  <button class="btn ghost" type="button" id="mfaCancel" style="margin-top:10px">Sign out</button>
+  <div class="err" id="mfaErr" role="alert"></div>
+ </div>
+ <div id="acIn" hidden>
+  <div class="card"><span class="tag">2-step verification on</span><h2 id="acEmail" style="word-break:break-all"></h2>
+   <p class="muted" id="bkInfo">No cloud backup yet.</p>
+   <div class="btns"><button class="btn ghost" id="bkUp">Back up now</button><button class="btn ghost" id="bkDown">Restore backup</button></div>
+   <div class="toast" id="bkMsg" role="status"></div>
+   <button class="btn ghost" id="signOut" style="margin-top:10px">Sign out</button></div>
+  <div class="card" id="plusCard"><span class="tag" id="plusTag">Free plan</span><h2>ActivePulse Plus</h2>
+   <p class="muted" id="plusStatus" style="margin-top:0">Unlock the AI coach and remove ads.</p>
+   <div id="plusBuy">
+    <div class="note"><b>Plus: $17.99/month</b><br>150 AI coach requests a month, no ads. <span class="muted">Renews automatically every month until you cancel. Cancel anytime here under Manage subscription; you keep Plus until the end of the paid month. Prices in USD; tax may apply.</span></div>
+    <label class="chk"><input type="checkbox" id="arConsent"><span>I understand Plus renews automatically at $17.99/month until I cancel, and I agree to the <a href="terms.html" style="color:var(--ink)">Terms of Use</a>.</span></label>
+    <button class="btn" id="buyPlus">Get Plus, $17.99/month</button>
+    <div class="note" style="margin-top:14px"><b>AI credit pack: $5.99, one time</b><br>100 AI coach requests, no ads while you have credits. <span class="muted">Not a subscription. Credits don't expire.</span></div>
+    <button class="btn ghost" id="buyCredits">Buy 100 credits, $5.99</button>
+   </div>
+   <button class="btn ghost" id="manageSub" hidden style="margin-top:10px">Manage subscription (cancel or update card)</button>
+   <div class="err" id="plusErr" role="alert"></div>
+  </div>
+  <div class="card"><h2>Delete account</h2><p class="muted">Permanently deletes your account, your 2-step setup and your cloud backup, and cancels any active Plus subscription bought on the website. (App Store or Google Play subscriptions must be canceled in those stores.) This can't be undone.</p>
+   <button class="btn ghost" id="delAcct" style="border-color:var(--bad);color:var(--bad)">Delete my account</button><div class="err" id="delErr"></div></div>
+ </div>
+ <div class="card" id="helpCard"><h2>Need help?</h2><p class="muted" style="margin-top:0">Ask our AI help assistant about using ActivePulse, billing, or your privacy. Free, up to 15 questions a day. Not medical advice.</p>
+  <textarea id="helpQ" placeholder="e.g. How do I cancel Plus?" maxlength="1000"></textarea>
+  <div style="margin-top:10px"><button class="btn ghost" id="helpBtn">Ask</button></div>
+  <div class="ai" id="helpA" style="margin-top:10px"></div>
+  <p class="muted" style="font-size:13px">Still stuck? Email <span id="helpMail"></span>.</p></div>
+ <div class="card"><h2>Data on this phone</h2><p class="muted">Check-ins, meals, reflections and body data are stored on this device first.</p>
+  <button class="btn ghost" id="wipeLocal">Erase all data on this phone</button>
+  <p style="font-size:14px;margin:12px 0 0"><a class="polLink" href="privacy.html" style="color:var(--ink)">Privacy Policy</a> · <a href="terms.html" style="color:var(--ink)">Terms of Use</a></p></div>
+</section>
+
+<section class="view" id="v-history">
+ <div class="card">
+  <h2>Your data</h2>
+  <p class="muted" id="storeNote">Saved privately on this phone.</p><p class="muted" style="font-size:13px">AI features send only the summary shown in each prompt to our server and Anthropic to generate a reply. It isn't used for ads. <a id="privLink" href="#" style="color:var(--ink)">Privacy policy</a></p>
+  <div class="btns">
+   <button class="btn ghost" id="demoBtn">Preview sample data</button>
+   <button class="btn ghost" id="copyBtn">Copy as JSON</button>
+  </div>
+ </div>
+ <div class="hist" id="hist"></div>
+ <div class="webad" data-v="history"></div>
+</section>
+</main>
+
+<nav>
+ <button data-v="today" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Today</button>
+ <button data-v="insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/></svg>Insights</button>
+ <button data-v="meals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3v8M5 3v5a2 2 0 004 0V3M7 11v10M17 3c-2 0-3 3-3 6s1 4 3 4v8"/></svg>Meals</button>
+ <button data-v="body"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10v4M21 10v4M6 7v10M18 7v10M6 12h12"/></svg>Body</button>
+ <button data-v="reflect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c2 3 5 5 5 9a5 5 0 01-10 0c0-4 3-6 5-9z"/><path d="M12 21v-4"/></svg>Reflect</button>
+ <button data-v="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>History</button>
+</nav>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SCALES=[
+ {k:'mood',l:'Mood',min:1,max:10,step:1,def:6,lo:'Low',hi:'Great'},
+ {k:'energy',l:'Energy',min:1,max:10,step:1,def:6,lo:'Drained',hi:'Charged'},
+ {k:'stress',l:'Stress',min:1,max:10,step:1,def:4,lo:'Calm',hi:'Maxed'},
+ {k:'sleep',l:'Sleep last night',min:3,max:12,step:.5,def:7,unit:' h'}];
+const HABITS=[
+ {k:'exercise',l:'Exercise'},{k:'outside',l:'Time outdoors'},{k:'social',l:'Real social time'},
+ {k:'meditate',l:'Meditation / breathwork'},{k:'deepwork',l:'Focused work block'},
+ {k:'cooked',l:'Home-cooked meal'},{k:'spirit',l:'Prayer / spiritual practice'},
+ {k:'screens',l:'Heavy screen time'},{k:'caffeine',l:'Caffeine after 2pm'},{k:'alcohol',l:'Alcohol'}];
+// Psychology-backed advice for each habit, depending on whether it helps or hurts YOUR mood
+const TIPS={
+ exercise:{pos:"Make it automatic with an if-then plan: “If it's 7:30am, then I walk 15 minutes.” Specific plans roughly double follow-through.",neg:"Hard sessions can dip short-term mood. Check recovery: are these days also short on sleep?",sci:"Behavioral activation; implementation intentions (Gollwitzer)"},
+ outside:{pos:"Stack it onto something you already do: take calls or lunch outside. Even 10–20 minutes counts.",neg:"Worth watching. Is outdoor time tied to commuting or chores rather than rest?",sci:"Attention Restoration Theory (Kaplan)"},
+ social:{pos:"Schedule one low-effort connection in advance (a call, coffee, a walk). Don't wait to feel like it; mood follows action.",neg:"Some social time may cost you energy. Notice which people and settings drain vs. refill you.",sci:"Social connection is among the strongest predictors of well-being (Harvard Study of Adult Development)"},
+ meditate:{pos:"Keep it tiny so it survives bad days: 2 minutes, right after your first coffee (habit stacking).",neg:"Practice can surface hard feelings at first. Try a shorter or more movement-based version.",sci:"Mindfulness reduces rumination; habit stacking (Fogg)"},
+ deepwork:{pos:"Protect one focused block on your calendar daily. Small, visible progress on meaningful work is a strong mood lift.",neg:"Long focus days may be draining you. Try 50-minute blocks with real breaks.",sci:"The Progress Principle (Amabile & Kramer)"},
+ cooked:{pos:"Plan two or three home meals ahead each week in the Meals tab. Deciding in advance removes evening decision fatigue, which is when takeout wins.",neg:"Cooking may feel like a chore on busy days. Try batch-cooking once a week so weeknights are just reheating.",sci:"Decision fatigue; nutritional psychiatry (diet quality and mood)"},
+ spirit:{pos:"Protect this practice. Tie it to a fixed moment, like first thing in the morning or before bed, so it happens even on chaotic days.",neg:"Practice can bring hard things to the surface. Treat that as part of the process, and consider sharing it with a mentor or community.",sci:"Research on religious and spiritual coping; meaning-making (Park)"},
+ screens:{pos:"This runs against the usual pattern. Keep logging; it may be how you unwind.",neg:"Add friction, not willpower: phone charges outside the bedroom, social apps off the home screen.",sci:"Displacement and social-comparison effects; choice architecture"},
+ caffeine:{pos:"No harm showing here yet. Keep an eye on your sleep numbers.",neg:"Caffeine's half-life is about 5–6 hours. Try a 1pm cutoff for two weeks and compare.",sci:"Sleep pharmacology; caffeine reduces deep sleep"},
+ alcohol:{pos:"No dip showing here yet. Watch next-day energy as data builds.",neg:"Alcohol fragments REM sleep, which often shows up as next-day low mood and anxiety. Try alcohol-free weekdays as an experiment.",sci:"Sleep architecture research; next-day anxiety ('hangxiety')"}};
+
+const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const dayOf=k=>new Date(k+'T12:00:00').getDay();
+const nice=k=>new Date(k+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const sd=a=>{const m=mean(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/Math.max(1,a.length-1))};
+const pearson=(a,b)=>{const ma=mean(a),mb=mean(b);let n=0,da=0,db2=0;for(let i=0;i<a.length;i++){n+=(a[i]-ma)*(b[i]-mb);da+=(a[i]-ma)**2;db2+=(b[i]-mb)**2}return da&&db2?n/Math.sqrt(da*db2):0};
+const f1=x=>(Math.round(x*10)/10).toFixed(1);
+
+let entries={}, demo=false, demoData=null, db=null, col=null;
+try{entries=JSON.parse(localStorage.getItem('pulse.entries')||'{}')}catch(e){}
+const cacheLocal=()=>{try{localStorage.setItem('pulse.entries',JSON.stringify(entries))}catch(e){}};
+const data=()=>demo?demoData:entries;
+const list=d=>Object.values(d).filter(e=>e&&e.date&&typeof e.mood==='number').sort((a,b)=>a.date<b.date?-1:1);
+
+// ---------- Check-in form ----------
+$('#dials').innerHTML=SCALES.map(s=>`<div class="dial"><div class="row"><label for="s-${s.k}">${s.l}</label><b id="o-${s.k}"></b></div>
+<input type="range" id="s-${s.k}" min="${s.min}" max="${s.max}" step="${s.step}">
+${s.lo?`<div class="row muted"><span>${s.lo}</span><span>${s.hi}</span></div>`:''}</div>`).join('');
+$('#habits').innerHTML=HABITS.map(h=>`<button class="chip" type="button" data-h="${h.k}" aria-pressed="false">${h.l}</button>`).join('');
+SCALES.forEach(s=>{const i=$('#s-'+s.k);i.addEventListener('input',()=>{$('#o-'+s.k).textContent=i.value+(s.unit||'')})});
+$('#habits').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true')});
+function fillForm(k){
+ const e=entries[k];
+ SCALES.forEach(s=>{const i=$('#s-'+s.k);i.value=e?e[s.k]:s.def;$('#o-'+s.k).textContent=i.value+(s.unit||'')});
+ document.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',e&&e.habits&&e.habits[b.dataset.h]?'true':'false'));
+ $('#note').value=e?e.note||'':'';
+ $('#save').textContent=e?'Update check-in':'Save check-in';
+}
+$('#date').value=todayKey();$('#date').max=todayKey();
+$('#date').addEventListener('change',()=>{fillForm($('#date').value||todayKey());$('#toast').textContent=''});
+$('#save').addEventListener('click',async()=>{
+ const k=$('#date').value||todayKey();
+ const e={date:k,t:Date.now(),note:$('#note').value.slice(0,2000),habits:{}};
+ SCALES.forEach(s=>e[s.k]=+$('#s-'+s.k).value);
+ document.querySelectorAll('.chip').forEach(b=>{if(b.getAttribute('aria-pressed')==='true')e.habits[b.dataset.h]=true});
+ entries[k]=e;cacheLocal();$('#save').textContent='Update check-in';
+ $('#toast').textContent='Saved. '+(list(entries).length<7?`${7-list(entries).length} more days until patterns appear.`:'Insights updated.');
+ if(col){try{await col.doc(k).set(e)}catch(err){$('#toast').textContent='Saved on this device. Cloud sync failed: '+(err.message||err.code)}}
+ renderAll();
+});
+
+// ---------- Insight engine ----------
+function strength(n){return n<14?'Early signal':n<30?'Emerging pattern':'Solid pattern'}
+function analyze(L){
+ const out=[],n=L.length;
+ if(n<5)return out;
+ // 1. Habit effects on mood (effect size, Cohen's d)
+ for(const h of HABITS){
+  const w=L.filter(e=>e.habits&&e.habits[h.k]).map(e=>e.mood),wo=L.filter(e=>!(e.habits&&e.habits[h.k])).map(e=>e.mood);
+  if(w.length<3||wo.length<3)continue;
+  const diff=mean(w)-mean(wo),sp=Math.sqrt((sd(w)**2+sd(wo)**2)/2)||1,d=diff/sp;
+  if(Math.abs(d)<.3)continue;
+  const t=TIPS[h.k];
+  out.push({score:Math.abs(d)+.2,tag:strength(Math.min(w.length,wo.length)*2),
+   title:`${h.l} ${diff>0?'lifts':'lowers'} your mood`,
+   body:`Mood averages <b class="${diff>0?'up':'down'}">${f1(mean(w))}</b> on days with ${h.l.toLowerCase()}, vs ${f1(mean(wo))} without (${diff>0?'+':''}${f1(diff)}). Based on ${w.length} vs ${wo.length} days.`,
+   tip:diff>0?t.pos:t.neg,sci:t.sci});
+ }
+ // 2. Sleep
+ if(n>=7){
+  const r=pearson(L.map(e=>e.sleep),L.map(e=>e.mood)),re=pearson(L.map(e=>e.sleep),L.map(e=>e.energy));
+  const b={'Under 6 h':[],'6–7 h':[],'7–8 h':[],'8+ h':[]};
+  L.forEach(e=>b[e.sleep<6?'Under 6 h':e.sleep<7?'6–7 h':e.sleep<8?'7–8 h':'8+ h'].push(e.mood));
+  const best=Object.entries(b).filter(([,v])=>v.length>=2).sort((x,y)=>mean(y[1])-mean(x[1]))[0];
+  if(Math.max(Math.abs(r),Math.abs(re))>=.25)out.push({score:Math.max(Math.abs(r),Math.abs(re))*1.6,tag:strength(n),
+   title:'Sleep is one of your biggest levers',
+   body:`Sleep tracks with your mood (r = ${r.toFixed(2)}) and energy (r = ${re.toFixed(2)}).${best?` Your best mood comes after <b>${best[0]}</b> of sleep (avg ${f1(mean(best[1]))}).`:''}`,
+   tip:'Anchor a consistent wake-up time, even on weekends. Regular timing matters as much as total hours, and bedtime tends to follow.',
+   sci:'CBT for Insomnia (CBT-I); circadian regularity research'});
+ }
+ // 3. Lagged effects: yesterday → today
+ const pairs=[];for(let i=1;i<n;i++){const a=new Date(L[i-1].date+'T12:00:00'),b=new Date(L[i].date+'T12:00:00');if(Math.round((b-a)/864e5)===1)pairs.push([L[i-1],L[i]])}
+ if(pairs.length>=7){
+  const r=pearson(pairs.map(p=>p[0].stress),pairs.map(p=>p[1].mood));
+  if(r<=-.25)out.push({score:Math.abs(r)*1.4,tag:strength(pairs.length),title:'Stress spills into the next day',
+   body:`When yesterday's stress is high, today's mood tends to drop (r = ${r.toFixed(2)} across ${pairs.length} back-to-back days).`,
+   tip:'Try an evening “shutdown ritual”: write tomorrow\'s top 3 tasks and any open worries on paper, then close the list. It tells your brain the loop is handled.',
+   sci:'Zeigarnik effect; expressive writing; worry postponement (CBT)'});
+  const aw=pairs.filter(p=>p[0].habits&&p[0].habits.alcohol).map(p=>p[1].energy),an=pairs.filter(p=>!(p[0].habits&&p[0].habits.alcohol)).map(p=>p[1].energy);
+  if(aw.length>=3&&an.length>=3&&mean(an)-mean(aw)>=.8)out.push({score:1,tag:strength(aw.length*2),title:'Drinking costs you energy the next day',
+   body:`Energy averages <b class="down">${f1(mean(aw))}</b> the day after alcohol vs ${f1(mean(an))} otherwise.`,tip:TIPS.alcohol.neg,sci:TIPS.alcohol.sci});
+ }
+ // 4. Day-of-week rhythm
+ if(n>=14){
+  const g={};L.forEach(e=>(g[dayOf(e.date)]=g[dayOf(e.date)]||[]).push(e.mood));
+  const ds=Object.entries(g).filter(([,v])=>v.length>=2).map(([d,v])=>[+d,mean(v)]).sort((a,b)=>b[1]-a[1]);
+  if(ds.length>=4&&ds[0][1]-ds[ds.length-1][1]>=1)out.push({score:.9,tag:strength(n),title:`${DAYS[ds[ds.length-1][0]]}s are your hardest day`,
+   body:`Mood averages ${f1(ds[ds.length-1][1])} on ${DAYS[ds[ds.length-1][0]]}s vs ${f1(ds[0][1])} on ${DAYS[ds[0][0]]}s, your best day.`,
+   tip:`Schedule one small thing to look forward to on ${DAYS[ds[ds.length-1][0]]}s. Anticipation itself lifts mood, and planning it ahead removes the need for willpower.`,
+   sci:'Behavioral activation; anticipatory savoring'});
+ }
+ // 5. Trend
+ const R=L.slice(-14);
+ if(R.length>=7){
+  const xs=R.map((_,i)=>i),ys=R.map(e=>e.mood),mx=mean(xs),my=mean(ys);
+  const slope=xs.reduce((s,x,i)=>s+(x-mx)*(ys[i]-my),0)/xs.reduce((s,x)=>s+(x-mx)**2,0);
+  if(Math.abs(slope*7)>=.5)out.push({score:Math.abs(slope*7),tag:'Trend · last '+R.length+' check-ins',
+   title:slope>0?'Your mood is trending up':'Your mood is trending down',
+   body:`Mood is moving about <b class="${slope>0?'up':'down'}">${slope>0?'+':''}${f1(slope*7)} points per week</b>.`,
+   tip:slope>0?'Look back at the last two weeks: what changed? Name it so you can keep doing it on purpose.':'Downturns are normal and usually temporary. Pick the one habit above that helps you most and protect it this week, even in a tiny form.',
+   sci:slope>0?'Savoring; attribution of success to controllable causes':'Behavioral activation: action comes before motivation'});
+ }
+ // 6. Volatility
+ if(n>=10&&sd(L.map(e=>e.mood))>=2.2)out.push({score:.7,tag:strength(n),title:'Your mood swings widely',
+  body:`Your mood varies a lot day to day (standard deviation ${f1(sd(L.map(e=>e.mood)))}).`,
+  tip:'On big days, high or low, name the feeling precisely in your note (“disappointed”, not just “bad”). Precise labeling reduces emotional intensity.',
+  sci:'Emotional granularity (Barrett); affect labeling (Lieberman)'});
+ // 7. Spiritual peace ↔ mood
+ if(!demo){const P=L.filter(e=>reflections[e.date]);
+  if(P.length>=7){const r=pearson(P.map(e=>reflections[e.date].peace),P.map(e=>e.mood));
+   if(Math.abs(r)>=.25)out.push({score:Math.abs(r)*1.3,tag:strength(P.length),title:r>0?'Inner peace and mood move together':'Peace and mood are pulling apart',
+    body:`On days you reflect, your sense of peace and your mood correlate at r = ${r.toFixed(2)} (${P.length} days).`,
+    tip:r>0?'Reflection seems to steady you. Keep a short daily rhythm, even three sentences, especially on hard days.':'You may be finding peace even on low-mood days. That is real resilience, so notice what grounds you then.',
+    sci:'Meaning-making; spiritual well-being research'})}}
+ return out.sort((a,b)=>b.score-a.score);
+}
+
+// ---------- Rendering ----------
+function renderStats(L){
+ const k=todayKey();let streak=0;const d=new Date();if(!data()[k])d.setDate(d.getDate()-1);
+ for(;;){const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(data()[key]){streak++;d.setDate(d.getDate()-1)}else break}
+ const last=L.slice(-7),prev=L.slice(-14,-7);
+ const m=last.length?mean(last.map(e=>e.mood)):null,p=prev.length>=3?mean(prev.map(e=>e.mood)):null;
+ const delta=m!=null&&p!=null?m-p:null;
+ $('#stats').innerHTML=`<div class="stat"><b>${m==null?'–':f1(m)}</b><span>7-day mood${delta!=null?` · ${delta>=0?'▲':'▼'} ${f1(Math.abs(delta))}`:''}</span></div>
+ <div class="stat"><b>${streak}</b><span>day streak</span></div><div class="stat"><b>${L.length}</b><span>check-ins</span></div>`;
+}
+function drawChart(){
+ const s=$('#chart');const W=s.clientWidth,H=s.clientHeight;if(!W)return;const L=list(data()).slice(-30);
+ if(L.length<2){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">Log 2+ days to see your trend</text>`;return}
+ const P={l:22,r:8,t:10,b:22},x=i=>P.l+i*(W-P.l-P.r)/(L.length-1),y=v=>P.t+(10-v)*(H-P.t-P.b)/9;
+ const line=(k,c,w,o)=>`<path d="${L.map((e,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(e[k]).toFixed(1)).join('')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" opacity="${o}"/>`;
+ const grid=[1,5,10].map(v=>`<line x1="${P.l}" x2="${W-P.r}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/><text x="0" y="${y(v)+4}" font-size="11" fill="currentColor" opacity=".55">${v}</text>`).join('');
+ const lab=(i,a)=>`<text x="${x(i)}" y="${H-4}" font-size="11" text-anchor="${a}" fill="currentColor" opacity=".55">${esc(nice(L[i].date).replace(/^\w+, /,''))}</text>`;
+ s.innerHTML=grid+line('stress','var(--mute)',1.5,.6)+line('energy','var(--lilac)',2,1)+line('mood','var(--coral)',3,1)+
+  `<circle cx="${x(L.length-1)}" cy="${y(L[L.length-1].mood)}" r="5" fill="var(--coral)"/>`+lab(0,'start')+lab(L.length-1,'end');
+}
+const chartRO=new ResizeObserver(drawChart);chartRO.observe($('#chart'));
+
+function renderInsights(L){
+ const ins=analyze(L);let h='';
+ const last7=L.slice(-7);
+ if(last7.length>=4&&mean(last7.map(e=>e.mood))<=3.5)h+=`<div class="card help"><h2>Things look heavy lately</h2><p>Your mood has been low for a while. That's worth taking seriously, and you don't have to sort it out alone. Talking to someone you trust, or a professional, can help. In the US you can call or text <b>988</b> any time to reach the Suicide &amp; Crisis Lifeline.</p></div>`;
+ if(L.length<5)h+=`<div class="card"><h2>Patterns appear after 5 check-ins</h2><p class="muted">You have ${L.length}. Each day adds signal. Want to see what it'll look like? Tap <b>Preview sample data</b> in History.</p></div>`;
+ else if(!ins.length)h+=`<div class="card"><h2>No strong patterns yet</h2><p class="muted">Nothing stands out clearly so far. Mixing up your days (some with a habit, some without) helps the engine compare.</p></div>`;
+ h+=ins.map(i=>`<div class="card"><div class="ins"><span class="tag">${esc(i.tag)}</span><h3>${esc(i.title)}</h3><p>${i.body}</p><p class="tip"><b>Try this:</b> ${esc(i.tip)}</p><p class="sci">Grounded in: ${esc(i.sci)}</p></div></div>`).join('');
+ $('#insights').innerHTML=h;
+}
+function renderNudge(){
+ const L=list(entries),ins=analyze(L),n=$('#nudge');
+ const top=ins[0];
+ if(!top){n.hidden=true;return}
+ n.hidden=false;n.innerHTML=`<span class="tag">Your top lever right now</span><h2>${esc(top.title)}</h2><p class="tip" style="background:var(--bg);border-radius:12px;padding:10px 12px;margin:8px 0 0">${esc(top.tip)}</p>`;
+}
+function renderHistory(){
+ const L=list(data()).reverse();
+ $('#hist').innerHTML=L.length?L.map(e=>`<div class="card"><div class="row"><h3 style="font-size:17px">${esc(nice(e.date))}</h3>${demo?'':`<button class="chip" data-edit="${esc(e.date)}">Edit</button>`}</div>
+ <div class="nums">Mood ${esc(e.mood)} · Energy ${esc(e.energy)} · Stress ${esc(e.stress)} · Sleep ${esc(e.sleep)} h</div>
+ ${Object.keys(e.habits||{}).length?`<div class="muted" style="margin-top:4px">${Object.keys(e.habits).map(k=>esc((HABITS.find(h=>h.k===k)||{l:k}).l)).join(' · ')}</div>`:''}
+ ${e.note?`<p style="margin:8px 0 0">${esc(e.note)}</p>`:''}
+ ${demo?'':`<button class="chip" style="margin-top:8px" data-del="${esc(e.date)}">Delete</button>`}</div>`).join(''):'<div class="card"><p class="muted">No check-ins yet. Your first one takes about 20 seconds.</p></div>';
+}
+$('#hist').addEventListener('click',async e=>{
+ const ed=e.target.closest('[data-edit]'),dl=e.target.closest('[data-del]');
+ if(ed){$('#date').value=ed.dataset.edit;fillForm(ed.dataset.edit);show('today');window.scrollTo(0,0)}
+ if(dl){
+  if(dl.dataset.armed!=='1'){dl.dataset.armed='1';dl.textContent='Tap again to delete';return}
+  const k=dl.dataset.del;delete entries[k];cacheLocal();if(col){try{await col.doc(k).delete()}catch(err){}}renderAll();
+ }
+});
+function renderAll(){const L=list(data());renderStats(L);drawChart();renderInsights(L);renderHistory();renderNudge();
+ $('#demoBar').classList.toggle('on',demo);$('#demoBtn').textContent=demo?'Back to my data':'Preview sample data'}
+
+// ---------- Sample data (for previewing only, never saved) ----------
+function makeDemo(){
+ const o={};let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ const d=new Date();d.setDate(d.getDate()-45);let prevStress=4,prevAlc=false;
+ for(let i=0;i<45;i++){d.setDate(d.getDate()+1);if(rnd()<.1)continue;
+  const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const h={};HABITS.forEach(x=>{if(rnd()<({exercise:.45,outside:.5,social:.4,meditate:.3,deepwork:.5,screens:.4,caffeine:.3,alcohol:.2})[x.k])h[x.k]=true});
+  const sleep=Math.round((6+rnd()*2.5-(h.caffeine?.7:0)-(prevAlc?.5:0))*2)/2;
+  let mood=4+(sleep-6)*.8+(h.exercise?1.2:0)+(h.outside?.7:0)+(h.social?.9:0)-(h.screens?.8:0)-(prevStress-4)*.25+(dayOf(k)===1?-1:0)+i*.03+(rnd()-.5)*2;
+  const stress=Math.round(Math.max(1,Math.min(10,4+(dayOf(k)===1?2:0)+(rnd()-.5)*4-(h.meditate?1:0))));
+  const energy=Math.round(Math.max(1,Math.min(10,mood+(prevAlc?-1.5:0)+(rnd()-.5)*2)));
+  o[k]={date:k,mood:Math.round(Math.max(1,Math.min(10,mood))),energy,stress,sleep,habits:h,note:''};prevStress=stress;prevAlc=!!h.alcohol}
+ return o;
+}
+$('#demoBtn').addEventListener('click',()=>{demo=!demo;if(demo&&!demoData)demoData=makeDemo();renderAll();if(demo)show('insights')});
+$('#copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(list(entries),null,1));$('#copyBtn').textContent='Copied'}catch(e){$('#copyBtn').textContent='Copy blocked'}setTimeout(()=>$('#copyBtn').textContent='Copy as JSON',1800)});
+
+
+// ---------- Meals ----------
+const WD=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],SLOTS=[['b','Breakfast'],['l','Lunch'],['d','Dinner'],['s','Snacks']];
+let meals={week:{},groceries:[]},mealsRef=null,mealTimer=null;
+try{meals=JSON.parse(localStorage.getItem('pulse.meals'))||meals}catch(e){}
+function weekDates(){const d=new Date(),off=(d.getDay()+6)%7;d.setDate(d.getDate()-off);return WD.map((_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return x})}
+function saveMeals(){try{localStorage.setItem('pulse.meals',JSON.stringify(meals))}catch(e){}
+ clearTimeout(mealTimer);mealTimer=setTimeout(async()=>{if(mealsRef){try{await mealsRef.set(JSON.parse(JSON.stringify(meals)))}catch(e){}}},900)}
+function renderWeek(){
+ const ds=weekDates(),today=(new Date().getDay()+6)%7,open=[...document.querySelectorAll('details.day[open]')].map(x=>x.dataset.d);
+ $('#week').innerHTML=WD.map((w,i)=>{const m=meals.week[w]||{},filled=SLOTS.filter(([k])=>m[k]).length;
+  return `<details class="day" data-d="${w}" ${(open.length?open.includes(w):i===today)?'open':''}><summary>${w} ${ds[i].getDate()}<span class="muted" style="margin-left:auto;font:400 13px system-ui">${filled}/4 planned</span></summary>
+  ${SLOTS.map(([k,l])=>`<label class="slot"><span>${l}</span><input data-w="${w}" data-k="${k}" value="${esc(m[k]||'')}" placeholder="—"></label>`).join('')}</details>`}).join('');
+}
+$('#week').addEventListener('input',e=>{const i=e.target.closest('input[data-w]');if(!i)return;(meals.week[i.dataset.w]=meals.week[i.dataset.w]||{})[i.dataset.k]=i.value.slice(0,200);saveMeals()});
+$('#clearWeek').addEventListener('click',e=>{const b=e.currentTarget;if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Tap again';setTimeout(()=>{b.dataset.armed='';b.textContent='Clear week'},3000);return}
+ meals.week={};saveMeals();renderWeek();b.dataset.armed='';b.textContent='Clear week'});
+function renderGroceries(){const g=meals.groceries||[];
+ $('#gList').innerHTML=g.length?g.map((x,i)=>`<li class="${x.done?'done':''}"><input type="checkbox" data-gi="${i}" ${x.done?'checked':''} aria-label="Got it"><span>${esc(x.t)}</span><button data-gx="${i}" aria-label="Remove">×</button></li>`).join(''):'<li class="muted">Nothing on the list yet.</li>'}
+$('#gForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#gIn').value.trim();if(!v)return;meals.groceries=meals.groceries||[];meals.groceries.push({t:v.slice(0,120),done:false});$('#gIn').value='';saveMeals();renderGroceries()});
+$('#gList').addEventListener('click',e=>{const c=e.target.closest('[data-gi]'),x=e.target.closest('[data-gx]');
+ if(c){meals.groceries[+c.dataset.gi].done=c.checked;saveMeals();renderGroceries()}
+ if(x){meals.groceries.splice(+x.dataset.gx,1);saveMeals();renderGroceries()}});
+$('#gClear').addEventListener('click',()=>{meals.groceries=(meals.groceries||[]).filter(x=>!x.done);saveMeals();renderGroceries()});
+
+// ---------- Reflection ----------
+const PROMPTS=["What are three things you're grateful for today, and who or what made them possible?","Where did you feel most at peace today?","What gave today meaning, even in a small way?","Is there anything you need to forgive, in someone else or in yourself?","When did you feel connected to something larger than yourself?","Which of your values did you live out today? Where did you fall short?","What are you holding onto that you could let go of or surrender?","What do you hope, pray, or intend for tomorrow?","Who needs your kindness or patience right now?","What did a moment of stillness or silence show you today?","Where did you notice beauty today?","What might you be invited to grow in during this season of life?","What are you trusting, and what are you struggling to trust?","How did you serve or care for someone today?"];
+let reflections={},reflCol=null,pIdx=Math.floor(Date.now()/864e5)%PROMPTS.length;
+try{reflections=JSON.parse(localStorage.getItem('pulse.refl'))||{}}catch(e){}
+$('#rPeace').addEventListener('input',()=>$('#rPeaceO').textContent=$('#rPeace').value);
+$('#rNext').addEventListener('click',()=>{pIdx=(pIdx+1)%PROMPTS.length;$('#rPrompt').textContent=PROMPTS[pIdx]});
+function fillReflect(){const k=todayKey(),r=reflections[k];$('#rDate').textContent=nice(k);
+ if(r){const i=PROMPTS.indexOf(r.prompt);if(i>=0)pIdx=i}
+ $('#rPrompt').textContent=r&&r.prompt?r.prompt:PROMPTS[pIdx];$('#rText').value=r?r.text:'';$('#rPeace').value=r?r.peace:5;$('#rPeaceO').textContent=$('#rPeace').value;
+ $('#rSave').textContent=r?'Update reflection':'Save reflection'}
+$('#rSave').addEventListener('click',async()=>{const k=todayKey();
+ const r={date:k,prompt:$('#rPrompt').textContent,text:$('#rText').value.slice(0,4000),peace:+$('#rPeace').value,t:Date.now()};
+ reflections[k]=r;try{localStorage.setItem('pulse.refl',JSON.stringify(reflections))}catch(e){}
+ $('#rToast').textContent='Reflection saved.';$('#rSave').textContent='Update reflection';
+ if(reflCol){try{await reflCol.doc(k).set(r)}catch(e){$('#rToast').textContent='Saved on this device. Cloud sync failed.'}}
+ renderReflect();renderInsights(list(data()))});
+function renderReflect(){
+ const R=Object.values(reflections).filter(r=>r&&r.date).sort((a,b)=>a.date<b.date?1:-1);
+ const st=$('#rStats');
+ if(R.length>=3){const l7=R.slice(0,7);st.hidden=false;
+  st.innerHTML=`<div class="row"><div><b style="font:700 30px system-ui">${f1(mean(l7.map(r=>r.peace)))}</b><div class="muted">avg peace, last ${l7.length} reflections</div></div><div style="text-align:right"><b style="font:700 30px system-ui">${R.length}</b><div class="muted">reflections</div></div></div>`}
+ else st.hidden=true;
+ $('#rList').innerHTML=R.length?R.slice(0,30).map(r=>`<div class="card"><div class="row"><h3 style="font-size:16px">${esc(nice(r.date))}</h3><span class="muted">Peace ${esc(r.peace)}/10</span></div><p class="muted" style="margin:6px 0">${esc(r.prompt)}</p>${r.text?`<p style="margin:0">${esc(r.text)}</p>`:''}</div>`).join(''):'<div class="card"><p class="muted">Your reflections will collect here.</p></div>';
+}
+renderWeek();renderGroceries();fillReflect();renderReflect();
+
+// ---------- Body: calories, macros, routines ----------
+const EX={squat:['Barbell back squat','Goblet squat','Bodyweight squat (slow tempo)'],rdl:['Romanian deadlift','Dumbbell Romanian deadlift','Single-leg hip hinge'],
+ dl:['Deadlift','Dumbbell deadlift','Glute bridge (paused)'],bench:['Bench press','Dumbbell floor press','Push-up'],incline:['Incline dumbbell press','Incline dumbbell press','Feet-elevated push-up'],
+ ohp:['Overhead press','Seated dumbbell press','Pike push-up'],row:['Barbell row','One-arm dumbbell row','Inverted row under a table'],pull:['Pull-up or lat pulldown','Dumbbell pullover','Towel door row'],
+ lunge:['Walking lunge','Dumbbell reverse lunge','Reverse lunge'],split:['Leg press','Bulgarian split squat','Bulgarian split squat'],hip:['Barbell hip thrust','Dumbbell hip thrust','Single-leg glute bridge'],
+ curlL:['Lying leg curl','Dumbbell hamstring curl','Slider or towel leg curl'],calf:['Standing calf raise','Dumbbell calf raise','Single-leg calf raise'],lat:['Cable lateral raise','Dumbbell lateral raise','Backpack lateral raise'],
+ bi:['Barbell curl','Dumbbell curl','Backpack curl'],tri:['Cable pushdown','Overhead dumbbell extension','Bench or chair dip'],face:['Face pull','Dumbbell reverse fly','Prone Y-T raise'],
+ plank:['Plank','Plank','Plank'],core:['Hanging knee raise','Dead bug','Dead bug'],swing:['Kettlebell swing','Dumbbell swing','Squat jump'],carry:["Farmer's carry","Dumbbell farmer's carry",'Bear crawl']};
+const PROGS=[
+ {id:'fb3',name:'Full-Body Foundation',days:3,goals:['lose','maintain','gain','bulk'],lv:['beg'],why:'Hits every muscle 3× a week with simple compound lifts. The fastest way for newer lifters to build strength.',
+  cardio:{lose:'Walk 8–10k steps daily, plus 2 easy 20–30 min cardio sessions.',maintain:'Walk 7–10k steps daily.',gain:'Keep cardio to easy walks so calories go to growth.',bulk:'1–2 short cardio sessions for heart health.'},
+  s:[['Day A',[['squat','3 × 8–10'],['bench','3 × 8–10'],['row','3 × 10'],['rdl','2 × 10'],['plank','3 × 30–45 s']]],
+     ['Day B',[['dl','3 × 6'],['ohp','3 × 8–10'],['pull','3 × 8–10'],['lunge','2 × 10 / leg'],['core','3 × 10']]],
+     ['Day C',[['split','3 × 10'],['incline','3 × 10'],['row','3 × 12'],['hip','3 × 10'],['carry','3 × 30 m']]]]},
+ {id:'fl4',name:'Fat-Loss Strength + Conditioning',days:4,goals:['lose'],lv:['beg','int'],why:'Two strength days protect muscle while you diet. Two conditioning days add calorie burn without wrecking recovery.',
+  cardio:{lose:'Add 8–10k daily steps. Steps (NEAT) often burn more than workouts do.'},
+  s:[['Strength A',[['squat','3 × 8–12'],['bench','3 × 8–12'],['row','3 × 10–12'],['rdl','3 × 10'],['plank','3 × 40 s']]],
+     ['Conditioning circuit',[['swing','40 s on / 20 s off'],['bench','40 s on / 20 s off'],['lunge','40 s on / 20 s off'],['row','40 s on / 20 s off'],['carry','5 rounds, then 15 min easy cardio']]],
+     ['Strength B',[['dl','3 × 6–8'],['ohp','3 × 8–10'],['pull','3 × 8–10'],['split','3 × 10'],['core','3 × 12']]],
+     ['Zone 2 cardio',[['plank','35–45 min brisk walk, bike or incline treadmill (you can still talk)'],['core','2 × 12']]]]},
+ {id:'ul4',name:'Upper / Lower Split',days:4,goals:['cut','maintain','bulk'],lv:['int','adv','beg'],why:'Each muscle gets about 10–14 hard sets a week, the range linked to growth, split so heavy days stay fresh. Works for cutting (keep the heavy sets) or bulking.',
+  cardio:{cut:'2–3 easy 20–30 min sessions plus 8k+ steps. Keep the lifting heavy; it tells your body to keep muscle.',maintain:'2 cardio sessions a week.',bulk:'1–2 short sessions for heart health.'},
+  s:[['Upper (heavy)',[['bench','4 × 5–6'],['row','4 × 6–8'],['ohp','3 × 8'],['pull','3 × 8–10'],['bi','2 × 10–12'],['tri','2 × 10–12']]],
+     ['Lower (heavy)',[['squat','4 × 5–6'],['rdl','3 × 8'],['split','3 × 10–12'],['curlL','3 × 12'],['calf','3 × 12–15']]],
+     ['Upper (volume)',[['incline','3 × 8–10'],['pull','4 × 8–10'],['row','3 × 10–12'],['lat','3 × 12–15'],['face','3 × 15'],['bi','2 × 12'],['tri','2 × 12']]],
+     ['Lower (volume)',[['dl','3 × 5'],['lunge','3 × 10 / leg'],['hip','3 × 10'],['curlL','3 × 12'],['core','3 × 12']]]]},
+ {id:'ppl6',name:'Push / Pull / Legs',days:6,goals:['bulk'],lv:['int','adv'],why:'High weekly volume with every muscle trained twice. Best for experienced lifters bulking who can recover from 6 days.',
+  cardio:{bulk:'2 × 20 min easy cardio. Keep it light so you recover.'},
+  s:[['Push',[['bench','4 × 6–8'],['ohp','3 × 8–10'],['incline','3 × 10'],['lat','4 × 12–15'],['tri','3 × 10–12']]],
+     ['Pull',[['dl','3 × 5'],['pull','4 × 8–10'],['row','3 × 10'],['face','3 × 15'],['bi','3 × 10–12']]],
+     ['Legs',[['squat','4 × 6–8'],['rdl','3 × 8–10'],['split','3 × 12'],['curlL','3 × 12'],['calf','4 × 12–15']]],
+     ['Repeat',[['plank','Run Push, Pull, Legs again with 1–2 more reps per set, then rest a day']]]]},
+ {id:'hg3',name:'Hard-Gainer Compound Program',days:3,goals:['gain','bulk'],lv:['beg','int'],why:'Low-volume, heavy compound lifts and plenty of rest. Burns fewer calories so more go to growth. Good if gaining weight has always been hard.',
+  cardio:{gain:'Easy walks only. Skip extra cardio until weight is moving up.',bulk:'Easy walks only.'},
+  s:[['Day A',[['squat','3 × 5'],['bench','3 × 5'],['row','3 × 8'],['bi','2 × 10']]],
+     ['Day B',[['dl','2 × 5'],['ohp','3 × 5'],['pull','3 × 8'],['tri','2 × 10']]],
+     ['Day C',[['squat','3 × 8'],['incline','3 × 8'],['hip','3 × 8'],['calf','3 × 12']]]]},
+ {id:'h5',name:'5-Day Hybrid (Cut or Recomp)',days:5,goals:['cut','maintain','lose'],lv:['int','adv'],why:'Upper/lower strength plus a full-body metabolic day. Keeps strength up while burning a bit more during a cut.',
+  cardio:{cut:'Daily steps of 8–10k. The 5th day replaces most separate cardio.',maintain:'Daily steps of 7–10k.',lose:'Daily steps of 8–10k.'},
+  s:[['Upper',[['bench','4 × 6'],['row','4 × 8'],['ohp','3 × 10'],['pull','3 × 10']]],
+     ['Lower',[['squat','4 × 6'],['rdl','3 × 8'],['lunge','3 × 10'],['calf','3 × 15']]],
+     ['Push + core',[['incline','3 × 10'],['lat','3 × 15'],['tri','3 × 12'],['core','3 × 12']]],
+     ['Pull + legs',[['dl','3 × 5'],['pull','3 × 10'],['face','3 × 15'],['curlL','3 × 12'],['bi','2 × 12']]],
+     ['Metabolic full body',[['swing','5 rounds: 15 reps'],['bench','5 rounds: 10 reps'],['lunge','5 rounds: 8 / leg'],['carry','5 rounds: 30 m']]]]}];
+const BTYPE={ecto:'Ectomorph tendencies: if gaining is hard, eat calorie-dense foods (nuts, olive oil, whole milk, smoothies), spread food over 4–5 meals, keep cardio short, and stick to big compound lifts.',
+ meso:'Mesomorph tendencies: standard programming works well. When bulking, watch the surplus; fast gains feel good but bring extra fat.',
+ endo:'Endomorph tendencies: lean on daily steps, build meals around protein and fiber to stay full, and keep any bulk surplus on the small side.'};
+const GOALTXT={lose:'Lose weight',cut:'Cut',maintain:'Maintain / recomp',bulk:'Lean bulk',gain:'Gain weight'};
+let body={p:{u:'us',sex:'m',act:'1.375',exp:'beg',days:'3',eq:'0',type:'',goal:''},w:[],prog:''},bodyRef=null,bodyTimer=null;
+try{const v=JSON.parse(localStorage.getItem('pulse.body'));if(v&&v.p)body=v}catch(e){}
+function saveBody(){try{localStorage.setItem('pulse.body',JSON.stringify(body))}catch(e){}
+ clearTimeout(bodyTimer);bodyTimer=setTimeout(async()=>{if(bodyRef){try{await bodyRef.set(JSON.parse(JSON.stringify(body)))}catch(e){}}},900)}
+const LB=.45359237;
+function calc(){
+ const p=body.p,us=p.u==='us';
+ const kg=us?(+p.wt||0)*LB:+p.wt||0,cm=us?((+p.ft||0)*12+(+p.inch||0))*2.54:+p.cm||0,age=+p.age||0;
+ if(!kg||!cm||!age||!p.goal)return null;
+ const bmr=10*kg+6.25*cm-5*age+(p.sex==='m'?5:-161),tdee=bmr*(+p.act),m=cm/100,bmi=kg/(m*m);
+ const notes=[];let delta=0,g=p.goal;
+ if(g==='lose')delta=-(bmi>=30?750:500);
+ if(g==='cut')delta=-Math.max(250,kg*5.5);
+ if(g==='bulk')delta=tdee*({beg:.15,int:.10,adv:.05}[p.exp]);
+ if(g==='gain')delta=450;
+ if(delta<0)delta=Math.max(delta,-tdee*.25);
+ if(delta<0&&age<18){delta=0;notes.push('Calorie deficits aren\'t set for people under 18. Growing bodies need full fuel. Talk with a doctor or coach before trying to lose weight. Targets are shown at maintenance.')}
+ if(delta<0&&bmi<18.5){delta=0;notes.push(`Your BMI (${bmi.toFixed(1)}) is already in the underweight range, so ActivePulse won't set a deficit. Targets are at maintenance. Please talk with a doctor before trying to lose weight.`)}
+ if(g==='gain'&&bmi>=25)notes.push('Your BMI is already 25 or above. Consider "Lean bulk" instead, so the extra weight is mostly muscle.');
+ if(g==='cut'&&bmi>=30)notes.push('With more to lose, "Lose weight" allows a slightly larger deficit than a cut.');
+ let target=tdee+delta;const floor=p.sex==='f'?1200:1500;
+ if(target<floor&&delta<0){target=floor;notes.push(`Raised to the ${floor.toLocaleString()} calorie minimum generally advised without medical supervision. Add steps or activity for the rest.`)}
+ delta=target-tdee;
+ const refKg=bmi>30?27*m*m:kg,pk={lose:1.8,cut:2.2,maintain:1.6,bulk:1.8,gain:1.6}[g];
+ const prot=Math.round(refKg*pk),fat=Math.round(Math.max(refKg*.8,target*.22/9)),carb=Math.max(0,Math.round((target-prot*4-fat*9)/4));
+ return {kg,bmi,bmr,tdee,target,delta,prot,fat,carb,notes,rateLb:delta*7/3500};
+}
+const fmtW=kg=>body.p.u==='us'?(kg/LB).toFixed(1)+' lb':kg.toFixed(1)+' kg';
+function renderTargets(){
+ const c=calc(),el=$('#targets');
+ if(!c){el.innerHTML='<p class="muted">Fill in age, height, weight and a goal to see your calorie and macro targets.</p>';return}
+ const r=Math.round,rate=Math.abs(c.rateLb),rateTxt=c.delta===0?'Hold steady':`${c.delta<0?'Lose':'Gain'} about ${body.p.u==='us'?rate.toFixed(1)+' lb':(rate*LB).toFixed(2)+' kg'} a week`;
+ const tot=c.prot*4+c.fat*9+c.carb*4||1;
+ el.innerHTML=`<span class="tag">${esc(GOALTXT[body.p.goal])}</span><div class="row" style="align-items:flex-end"><div><div class="big">${r(c.target).toLocaleString()}</div><div class="muted">calories a day</div></div>
+ <div style="text-align:right"><b style="font:600 18px system-ui">${c.delta>0?'+':''}${r(c.delta)}</b><div class="muted">vs. maintenance</div></div></div>
+ <div class="kv"><div><b>${r(c.bmr).toLocaleString()}</b><span>Resting burn</span></div><div><b>${r(c.tdee).toLocaleString()}</b><span>Maintenance</span></div><div><b>${c.bmi.toFixed(1)}</b><span>BMI</span></div></div>
+ <div class="mrow"><span>Protein</span><div class="mbar"><i style="width:${r(c.prot*400/tot)}%"></i></div><b>${c.prot} g</b></div>
+ <div class="mrow"><span>Carbs</span><div class="mbar"><i style="width:${r(c.carb*400/tot)}%;opacity:.7"></i></div><b>${c.carb} g</b></div>
+ <div class="mrow"><span>Fat</span><div class="mbar"><i style="width:${r(c.fat*900/tot)}%;opacity:.45"></i></div><b>${c.fat} g</b></div>
+ <p class="note"><b>Expected pace:</b> ${rateTxt}. This is an estimate. After 2–3 weeks of weigh-ins, ActivePulse compares it with your real trend.</p>
+ ${c.notes.map(n=>`<p class="note" style="border:1.5px solid var(--bad)">${esc(n)}</p>`).join('')}
+ ${body.p.type?`<p class="note"><b>For your build:</b> ${esc(BTYPE[body.p.type])} <span class="muted">Body types are loose tendencies. They blend and change over time, and they don't predict how you'll respond to training.</span></p>`:''}`;
+}
+function recProg(){const p=body.p;let best=null,bs=-99;
+ for(const g of PROGS){let sc=(g.goals.includes(p.goal)?4:0)-Math.abs(g.days-(+p.days))*1.2+(g.lv.includes(p.exp)?1.5:0)+(g.lv[0]===p.exp?.5:0)+(p.type==='ecto'&&g.id==='hg3'?1:0)+(p.type==='endo'&&(g.id==='fl4'||g.id==='h5')?.5:0);if(sc>bs){bs=sc;best=g}}
+ return best}
+function renderProgs(){
+ const eq=+body.p.eq||0,rec=body.p.goal?recProg():null,open=[...document.querySelectorAll('details.prog[open]')].map(x=>x.dataset.id);
+ const order=[...PROGS].sort((a,b)=>(b===rec)-(a===rec));
+ $('#progs').innerHTML=order.map(g=>`<details class="prog ${g===rec?'rec':''}" data-id="${g.id}" ${open.includes(g.id)||(!open.length&&g===rec)?'open':''}><summary>
+  ${g===rec?'<span class="tag">Recommended for you</span><br>':''}<b style="font:600 18px system-ui">${esc(g.name)}</b><div class="muted">${g.days} days a week · ${g.goals.map(x=>GOALTXT[x]).join(', ')}</div></summary>
+  <p style="margin:8px 0">${esc(g.why)}</p>
+  ${g.s.map(([n,xs])=>`<h3 style="font-size:16px;margin:12px 0 4px">${esc(n)}</h3><table class="ex">${xs.map(([k,sr])=>`<tr><td>${esc(EX[k][eq])}</td><td>${esc(sr)}</td></tr>`).join('')}</table>`).join('')}
+  <p class="note"><b>Cardio:</b> ${esc(g.cardio[body.p.goal]||Object.values(g.cardio)[0])}</p></details>`).join('');
+}
+function bindBody(){const p=body.p;
+ document.querySelectorAll('#units button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===p.u?'true':'false'));
+ $('#hUS').hidden=p.u!=='us';$('#hM').hidden=p.u==='us';$('#wU').textContent=p.u==='us'?'lb':'kg';
+ $('#bSex').value=p.sex;$('#bAge').value=p.age||'';$('#bFt').value=p.ft||'';$('#bIn').value=p.inch||'';$('#bCm').value=p.cm||'';$('#bWt').value=p.wt||'';
+ $('#bAct').value=p.act;$('#bType').value=p.type||'';$('#bExp').value=p.exp;$('#bDays').value=p.days;$('#bEq').value=p.eq;
+ document.querySelectorAll('#goals .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===p.goal?'true':'false'));
+ $('#wIn').placeholder=`Today's weight (${p.u==='us'?'lb':'kg'})`;
+}
+function renderBody(){renderTargets();renderProgs();renderWeights()}
+const FIELDS={bSex:'sex',bAge:'age',bFt:'ft',bIn:'inch',bCm:'cm',bWt:'wt',bAct:'act',bType:'type',bExp:'exp',bDays:'days',bEq:'eq'};
+$('#v-body').addEventListener('input',e=>{const k=FIELDS[e.target.id];if(!k)return;body.p[k]=e.target.value;saveBody();renderBody()});
+$('#v-body').addEventListener('change',e=>{const k=FIELDS[e.target.id];if(!k)return;body.p[k]=e.target.value;saveBody();renderBody()});
+$('#goals').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;body.p.goal=b.dataset.g;bindBody();saveBody();renderBody()});
+$('#units').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.u===body.p.u)return;const p=body.p;
+ if(b.dataset.u==='metric'){if(p.wt)p.wt=(p.wt*LB).toFixed(1);if(p.ft||p.inch)p.cm=Math.round(((+p.ft||0)*12+(+p.inch||0))*2.54)}
+ else{if(p.wt)p.wt=(p.wt/LB).toFixed(1);if(p.cm){const t=p.cm/2.54;p.ft=Math.floor(t/12);p.inch=Math.round(t%12)}}
+ p.u=b.dataset.u;bindBody();saveBody();renderBody()});
+// Weigh-ins
+function renderWeights(){
+ const W=(body.w||[]).slice().sort((a,b)=>a.d<b.d?1:-1),el=$('#wTrend');
+ $('#wList').innerHTML=W.slice(0,10).map((x,i)=>`<li><span>${esc(nice(x.d))}</span><b style="margin-left:auto;font-variant-numeric:tabular-nums">${esc(fmtW(x.kg))}</b><button data-wx="${esc(x.d)}" aria-label="Remove">×</button></li>`).join('');
+ const now=Date.now(),inR=(a,b)=>W.filter(x=>{const t=(now-new Date(x.d+'T12:00:00'))/864e5;return t>=a&&t<b}).map(x=>x.kg);
+ const a=inR(-1,7),b=inR(7,14);
+ if(a.length>=2&&b.length>=2){const ch=mean(a)-mean(b),c=calc(),chLb=ch/LB;
+  let msg=`Your 7-day average is <b>${esc(fmtW(mean(a)))}</b>, ${ch>=0?'up':'down'} ${esc(fmtW(Math.abs(ch)))} from the week before.`;
+  if(c){const exp=c.rateLb,diff=chLb-exp;
+   if(Math.abs(diff)>.3){const adj=Math.min(250,Math.round(Math.abs(diff)*500/50)*50)||100;
+    msg+= diff>0?` That's faster gain (or slower loss) than planned. If it holds another week, try about <b>${adj} fewer calories</b> a day.`:` That's faster loss (or slower gain) than planned. If it holds another week, try about <b>${adj} more calories</b> a day.`;
+   }else msg+=' Right on track with your target. Keep going.'}
+  el.innerHTML=`<p class="note">${msg}</p>`}
+ else el.innerHTML=W.length?'<p class="muted" style="font-size:14px">Your trend shows up after about two weeks of weigh-ins.</p>':'';
+}
+$('#wForm').addEventListener('submit',e=>{e.preventDefault();const v=+$('#wIn').value;if(!v||v<20||v>800)return;
+ const kg=body.p.u==='us'?v*LB:v,k=todayKey();body.w=(body.w||[]).filter(x=>x.d!==k);body.w.push({d:k,kg:Math.round(kg*100)/100});body.w=body.w.sort((a,b)=>a.d<b.d?-1:1).slice(-400);
+ if(!body.p.wt||k===todayKey()){body.p.wt=String(v);bindBody()}
+ $('#wIn').value='';saveBody();renderBody()});
+$('#wList').addEventListener('click',e=>{const x=e.target.closest('[data-wx]');if(!x)return;body.w=body.w.filter(w=>w.d!==x.dataset.wx);saveBody();renderWeights()});
+bindBody();renderBody();
+
+// ---------- Account + 2-step verification (Supabase Auth, TOTP MFA) ----------
+const ACFG=window.PULSE_CONFIG||{};
+const sb=(window.supabase&&ACFG.supabaseUrl&&ACFG.supabaseAnonKey)?window.supabase.createClient(ACFG.supabaseUrl,ACFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}):null;
+let acState='out',mfaFactor=null;
+const acErr=t=>{$('#acErr').textContent=t||''},acMsg=t=>{$('#acMsg').textContent=t||''};
+document.querySelectorAll('.polLink').forEach(a=>{if(ACFG.privacyUrl)a.href=ACFG.privacyUrl});
+$('#acctBtn').addEventListener('click',()=>show('account'));
+$('#acTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ document.querySelectorAll('#acTabs button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+ $('#fUp').hidden=b.dataset.t!=='up';$('#fIn').hidden=b.dataset.t!=='in';acErr();acMsg()});
+async function aiToken(){if(!sb)return null;const {data}=await sb.auth.getSession();const ses=data&&data.session;if(!ses)return null;
+ const {data:a}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();return a&&a.currentLevel==='aal2'?ses.access_token:null}
+async function refreshAccount(){
+ if(!sb){$('#acNo').hidden=false;['#acOut','#acMfa','#acIn'].forEach(x=>$(x).hidden=true);return}
+ const {data}=await sb.auth.getSession(),ses=data&&data.session;
+ if(!ses){acState='out'}else{
+  const {data:a}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  acState=a&&a.currentLevel==='aal2'?'in':(a&&a.nextLevel==='aal2'?'challenge':'enroll')}
+ $('#acOut').hidden=acState!=='out';$('#acMfa').hidden=!(acState==='challenge'||acState==='enroll');$('#acIn').hidden=acState!=='in';
+ $('#acctBtn').classList.toggle('on',acState==='in');
+ if(acState==='in'){$('#acEmail').textContent=ses.user.email||'';loadBackupInfo();if(typeof loadPlan==='function')loadPlan()}
+ if(acState==='challenge'){$('#mfaTitle').textContent='Enter your code';$('#mfaEnroll').hidden=true;$('#mfaAsk').hidden=false;
+  const {data:f}=await sb.auth.mfa.listFactors();mfaFactor=(f&&f.totp||[])[0]||null}
+ if(acState==='enroll'&&!mfaFactor){$('#mfaTitle').textContent='Set up 2-step verification';$('#mfaAsk').hidden=true;$('#mfaEnroll').hidden=false;
+  try{const {data:f}=await sb.auth.mfa.listFactors();for(const x of (f&&f.all)||[]){if(x.status!=='verified')await sb.auth.mfa.unenroll({factorId:x.id})}
+   const {data:en,error}=await sb.auth.mfa.enroll({factorType:'totp',friendlyName:'ActivePulse '+Date.now()});if(error)throw error;
+   mfaFactor={id:en.id};const qr=String(en.totp.qr_code||'');$('#mfaQr').src=qr.startsWith('data:')?qr:'data:image/svg+xml;utf8,'+encodeURIComponent(qr);$('#mfaSecret').textContent=en.totp.secret}
+  catch(e){$('#mfaErr').textContent='Could not start 2-step setup: '+(e.message||'try again')}}
+}
+$('#fUp').addEventListener('submit',async e=>{e.preventDefault();acErr();acMsg();
+ if($('#upPw').value!==$('#upPw2').value)return acErr('Passwords don\'t match.');
+ if(!$('#upAge').checked||!$('#upHealth').checked||!$('#upPol').checked)return acErr('Please confirm all three boxes to create an account.');
+ const {error}=await sb.auth.signUp({email:$('#upEmail').value.trim(),password:$('#upPw').value,options:{emailRedirectTo:ACFG.authRedirect||undefined,
+  data:{health_consent:true,age_confirmed:true,policy_version:ACFG.policyVersion||'1',consented_at:new Date().toISOString()}}});
+ if(error)return acErr(error.message);
+ $('#fUp').reset();acMsg('Check your email to confirm your address, then come back and log in. You\'ll set up 2-step verification next.');
+ document.querySelector('#acTabs [data-t=in]').click();$('#acMsg').textContent='Check your email to confirm your address, then log in here.'});
+$('#fIn').addEventListener('submit',async e=>{e.preventDefault();acErr();
+ const {error}=await sb.auth.signInWithPassword({email:$('#inEmail').value.trim(),password:$('#inPw').value});
+ if(error)return acErr(/confirm/i.test(error.message)?'Please confirm your email first. Check your inbox.':'Email or password is incorrect.');
+ $('#fIn').reset();mfaFactor=null;refreshAccount()});
+$('#forgot').addEventListener('click',async()=>{const em=$('#inEmail').value.trim();if(!em)return acErr('Enter your email above first.');
+ await sb.auth.resetPasswordForEmail(em,{redirectTo:ACFG.authRedirect||undefined});acErr();acMsg('If that email has an account, a reset link is on its way.')});
+$('#fMfa').addEventListener('submit',async e=>{e.preventDefault();$('#mfaErr').textContent='';
+ if(!mfaFactor)return $('#mfaErr').textContent='No authenticator found. Sign out and try again.';
+ const {error}=await sb.auth.mfa.challengeAndVerify({factorId:mfaFactor.id,code:$('#mfaCode').value.trim()});
+ if(error)return $('#mfaErr').textContent='That code didn\'t work. Check the time on your phone and try the newest code.';
+ $('#mfaCode').value='';mfaFactor=null;refreshAccount()});
+$('#mfaCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#mfaSecret').textContent);$('#mfaCopy').textContent='Copied'}catch(e){}});
+const signOut=async()=>{await sb.auth.signOut();mfaFactor=null;refreshAccount()};
+$('#mfaCancel').addEventListener('click',signOut);$('#signOut').addEventListener('click',signOut);
+// Encrypted-at-rest cloud backup (row-level security: only the owner, only after 2-step)
+const BK=['pulse.entries','pulse.meals','pulse.refl','pulse.body'];
+async function loadBackupInfo(){const {data}=await sb.from('backups').select('updated_at').maybeSingle();
+ $('#bkInfo').textContent=data?'Last cloud backup: '+new Date(data.updated_at).toLocaleString():'No cloud backup yet.'}
+$('#bkUp').addEventListener('click',async()=>{const {data:u}=await sb.auth.getUser();if(!u||!u.user)return;const blob={};
+ BK.forEach(k=>{try{blob[k]=JSON.parse(localStorage.getItem(k)||'null')}catch(e){}});
+ const {error}=await sb.from('backups').upsert({user_id:u.user.id,data:blob,updated_at:new Date().toISOString()});
+ $('#bkMsg').textContent=error?'Backup failed: '+error.message:'Backed up.';loadBackupInfo()});
+$('#bkDown').addEventListener('click',async e=>{const b=e.currentTarget;if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Tap again to replace this phone\'s data';return}
+ const {data,error}=await sb.from('backups').select('data').maybeSingle();b.dataset.armed='';b.textContent='Restore backup';
+ if(error||!data)return $('#bkMsg').textContent='No backup found.';
+ BK.forEach(k=>{if(data.data&&data.data[k]!=null)localStorage.setItem(k,JSON.stringify(data.data[k]))});location.reload()});
+$('#delAcct').addEventListener('click',async e=>{const b=e.currentTarget;$('#delErr').textContent='';
+ if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Tap again to permanently delete';return}
+ b.textContent='Deleting…';try{const tok=await aiToken();if(!tok)throw new Error('Please sign in with 2-step verification again.');
+  const r=await fetch(ACFG.apiBase+'/delete-account',{method:'POST',headers:{authorization:'Bearer '+tok}});if(!r.ok)throw new Error('Server error '+r.status);
+  await sb.auth.signOut();b.dataset.armed='';b.textContent='Delete my account';refreshAccount();acMsg('Your account and cloud backup were deleted.')}
+ catch(err){b.dataset.armed='';b.textContent='Delete my account';$('#delErr').textContent=err.message+' You can also email '+(ACFG.supportEmail||'support')+' to request deletion.'}});
+$('#wipeLocal').addEventListener('click',async e=>{const b=e.currentTarget;if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Tap again to erase everything on this phone';return}
+ BK.forEach(k=>localStorage.removeItem(k));const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Preferences;if(P){for(const k of BK){try{await P.remove({key:k})}catch(x){}}}location.reload()});
+if(sb)sb.auth.onAuthStateChange(()=>{setTimeout(refreshAccount,0)});
+refreshAccount();
+
+// ---------- ActivePulse Plus (subscription + credit packs) ----------
+const native=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+const IAP=native&&window.Capacitor.Plugins&&Capacitor.Plugins.Purchases&&ACFG.revenuecat&&ACFG.revenuecat[Capacitor.getPlatform()];
+async function api(path,body){const tok=await aiToken();if(!tok)throw{code:'need_account'};
+ const r=await fetch(ACFG.apiBase+path,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify(body||{})});
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw{code:r.status===402?'upgrade':'http',status:r.status,message:j.error||''};return j}
+function setAdFree(v){try{localStorage.setItem('pulse.adfree',v?'1':'0')}catch(e){}document.dispatchEvent(new CustomEvent('pulse:adfree',{detail:!!v}))}
+function paintPlan(p){if(!p)return;const tag=$('#plusTag'),st=$('#plusStatus');
+ if(p.plus){tag.textContent='Plus';st.textContent=`Plus is active until ${new Date(p.plusUntil).toLocaleDateString()}. AI used this month: ${p.used} of ${p.limit}.`+(p.credits?` Plus ${p.credits} spare credits.`:'')}
+ else if(p.credits>0){tag.textContent='Credits';st.textContent=`You have ${p.credits} AI credits left. No ads while you have credits.`}
+ else{tag.textContent='Free plan';st.textContent='Unlock the AI coach and remove ads.'}
+ $('#buyPlus').hidden=!!p.plus;$('#arConsent').closest('label').hidden=!!p.plus;$('#manageSub').hidden=!p.plus||native;setAdFree(p.adFree)}
+async function loadPlan(){if(!ACFG.apiBase||!sb)return;try{paintPlan(await api('/me'))}catch(e){}}
+if(native&&!IAP){$('#plusBuy').innerHTML='<p class="muted">Upgrades in this app version are coming soon.</p>'}
+$('#buyPlus').addEventListener('click',async()=>{$('#plusErr').textContent='';
+ if(!$('#arConsent').checked)return $('#plusErr').textContent='Please tick the box to confirm you understand Plus renews automatically.';
+ try{if(IAP)return await iapBuy('plus');const {url}=await api('/checkout',{kind:'plus'});if(url&&url.startsWith('https://'))location.href=url}
+ catch(e){$('#plusErr').textContent=e.code==='need_account'?'Please sign in with 2-step verification first.':'Checkout is unavailable right now. Please try again later.'}});
+$('#buyCredits').addEventListener('click',async()=>{$('#plusErr').textContent='';
+ try{if(IAP)return await iapBuy('credits');const {url}=await api('/checkout',{kind:'credits'});if(url&&url.startsWith('https://'))location.href=url}
+ catch(e){$('#plusErr').textContent=e.code==='need_account'?'Please sign in with 2-step verification first.':'Checkout is unavailable right now. Please try again later.'}});
+$('#manageSub').addEventListener('click',async()=>{try{const {url}=await api('/portal');if(url&&url.startsWith('https://'))location.href=url}catch(e){$('#plusErr').textContent='Billing portal is unavailable right now.'}});
+async function iapBuy(kind){const P=Capacitor.Plugins.Purchases;const {data}=await sb.auth.getUser();
+ await P.configure({apiKey:ACFG.revenuecat[Capacitor.getPlatform()],appUserID:data.user.id});
+ const off=await P.getOfferings();const pk=(off.current&&off.current.availablePackages||[]).find(x=>kind==='plus'?x.packageType==='MONTHLY':x.packageType!=='MONTHLY');
+ if(!pk)throw{code:'http'};await P.purchasePackage({aPackage:pk});setTimeout(loadPlan,4000)}
+if(new URLSearchParams(location.search).get('paid')){setTimeout(()=>{show('account');loadPlan()},800)}
+
+// ---------- Free AI help assistant ----------
+{$('#helpMail').textContent=ACFG.supportEmail||'support';
+ if(!ACFG.apiBase){$('#helpCard').hidden=true}
+ let busy=false;$('#helpBtn').addEventListener('click',async()=>{const q=$('#helpQ').value.trim();if(!q||busy)return;busy=true;$('#helpBtn').textContent='Thinking…';$('#helpA').textContent='';
+  try{const r=await fetch(ACFG.apiBase+'/support',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:q})});const j=await r.json().catch(()=>({}));
+   $('#helpA').textContent=r.ok?j.answer:(r.status===429?'You\'ve reached today\'s limit of 15 questions. Please email us instead.':'The help assistant is unavailable right now. Please email us.')}
+  catch(e){$('#helpA').textContent='The help assistant is unavailable right now. Please email us.'}
+  busy=false;$('#helpBtn').textContent='Ask'});}
+
+// ---------- Welcome / login screen ----------
+{const W=$('#welcome');$('#wName').textContent=document.querySelector('header h1').textContent;
+ let seen=false;try{seen=localStorage.getItem('pulse.welcomed')==='1'}catch(e){}
+ const done=()=>{try{localStorage.setItem('pulse.welcomed','1')}catch(e){}W.hidden=true};
+ const goAcct=t=>{done();show('account');const b=document.querySelector('#acTabs [data-t='+t+']');if(b)b.click()};
+ if(!sb){$('#wCreate').hidden=true;$('#wLogin').hidden=true;$('#wSkip').textContent='Get started';$('#wSkip').className='btn';
+  document.querySelector('#welcome .wfine').firstChild.textContent='By continuing you agree to the '}
+ $('#wCreate').addEventListener('click',()=>goAcct('up'));$('#wLogin').addEventListener('click',()=>goAcct('in'));$('#wSkip').addEventListener('click',done);
+ (async()=>{let signed=false;if(sb){try{const {data}=await sb.auth.getSession();signed=!!(data&&data.session)}catch(e){}}
+  if(!seen&&!signed)W.hidden=false})();
+ document.querySelectorAll('#welcome .polLink').forEach(a=>{if(ACFG.privacyUrl)a.href=ACFG.privacyUrl});}
+
+// ---------- Native daily reminder (local notification, never leaves the phone) ----------
+{const LN=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.LocalNotifications;
+ if(LN){$('#remCard').hidden=false;let on=false;try{const r=JSON.parse(localStorage.getItem('pulse.rem')||'{}');on=!!r.on;if(r.t)$('#remTime').value=r.t}catch(e){}
+  const paint=()=>{$('#remBtn').textContent=on?'On':'Off';$('#remBtn').setAttribute('aria-pressed',on?'true':'false')};paint();
+  const apply=async()=>{try{await LN.cancel({notifications:[{id:1}]})}catch(e){}
+   if(on){const p=await LN.requestPermissions();if(p.display!=='granted'){on=false;paint();$('#remMsg').textContent='Notifications are off for ActivePulse in your phone settings.';return}
+    const [h,m]=$('#remTime').value.split(':').map(Number);
+    await LN.schedule({notifications:[{id:1,title:'Time to check in',body:'20 seconds to log today. Your patterns get sharper each day.',schedule:{on:{hour:h,minute:m}}}]});
+    $('#remMsg').textContent='Reminder set for '+$('#remTime').value+' every day.'}else $('#remMsg').textContent='';
+   try{localStorage.setItem('pulse.rem',JSON.stringify({on,t:$('#remTime').value}))}catch(e){}};
+  $('#remBtn').addEventListener('click',()=>{on=!on;paint();apply()});$('#remTime').addEventListener('change',()=>{if(on)apply()});}}
+
+// ---------- Tabs ----------
+function show(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v?'true':'false'));
+ if(v==='insights')requestAnimationFrame(drawChart);window.scrollTo(0,0);document.dispatchEvent(new CustomEvent('pulse:view',{detail:v}))}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey))return;const V=['today','insights','meals','body','reflect','history'];
+ if(/^[1-6]$/.test(e.key)){e.preventDefault();show(V[+e.key-1])}
+ if(e.key.toLowerCase()==='s'){const on=document.querySelector('.view.on');if(!on)return;
+  if(on.id==='v-today'){e.preventDefault();$('#save').click()}else if(on.id==='v-reflect'){e.preventDefault();$('#rSave').click()}}});
+if(location.protocol==='pulse:')document.documentElement.classList.add('desktop-app');
+
+fillForm(todayKey());renderAll();
+
+// ---------- Cloud sync (private to you) ----------
+(async()=>{
+ const d=null,user=null;
+ const uid=user?await user.id():null;
+ if(!d||!uid){$('#storeNote').textContent='Saved privately on this phone. Nothing leaves your device unless you tap an AI button.';return}
+ db=d;col=db.collection('data/users/'+uid);
+ $('#storeNote').textContent='Syncing privately to your account…';
+ let first=true;const timer=setTimeout(()=>$('#storeNote').textContent='Can\'t reach cloud yet. Saving on this device for now.',10000);
+ col.onSnapshot(async snap=>{
+  if(snap.metadata.fromCache)return;
+  clearTimeout(timer);
+  const remote={};snap.docs.forEach(x=>{const v=x.data();if(v&&v.date)remote[x.id]=v});
+  if(first){first=false;for(const k of Object.keys(entries)){if(!remote[k]){try{await col.doc(k).set(entries[k]);remote[k]=entries[k]}catch(e){}}}}
+  entries=remote;cacheLocal();
+  $('#storeNote').textContent='Saved privately to your account. Only you can see it.';
+  fillForm($('#date').value||todayKey());renderAll();
+ },err=>{clearTimeout(timer);$('#storeNote').textContent='Cloud sync stopped. Saving on this device.';});
+ mealsRef=db.doc('data/users/'+uid+'/meals');
+ let mFirst=true;mealsRef.onSnapshot(async sn=>{if(sn.metadata.fromCache||sn.metadata.hasPendingWrites)return;
+  if(sn.exists){const v=sn.data();meals={week:v.week||{},groceries:Array.isArray(v.groceries)?v.groceries:[]}}
+  else if(mFirst&&(Object.keys(meals.week).length||meals.groceries.length)){try{await mealsRef.set(JSON.parse(JSON.stringify(meals)))}catch(e){}}
+  mFirst=false;if(!document.activeElement||!document.activeElement.closest('#v-meals')){renderWeek();renderGroceries()}},()=>{});
+ bodyRef=db.doc('data/users/'+uid+'/body');
+ let bFirst=true;bodyRef.onSnapshot(async sn=>{if(sn.metadata.fromCache||sn.metadata.hasPendingWrites)return;
+  if(sn.exists){const v=sn.data();if(v&&v.p)body={p:{...body.p,...v.p},w:Array.isArray(v.w)?v.w:[],prog:v.prog||''}}
+  else if(bFirst&&(body.p.wt||body.w.length)){try{await bodyRef.set(JSON.parse(JSON.stringify(body)))}catch(e){}}
+  bFirst=false;try{localStorage.setItem('pulse.body',JSON.stringify(body))}catch(e){}
+  if(!document.activeElement||!document.activeElement.closest('#v-body')){bindBody();renderBody()}},()=>{});
+ reflCol=db.doc('data/users/'+uid+'/spirit').collection('days');
+ let rFirst=true;reflCol.onSnapshot(async sn=>{if(sn.metadata.fromCache)return;
+  const rem={};sn.docs.forEach(x=>{const v=x.data();if(v&&v.date)rem[x.id]=v});
+  if(rFirst){rFirst=false;for(const k of Object.keys(reflections))if(!rem[k]){try{await reflCol.doc(k).set(reflections[k]);rem[k]=reflections[k]}catch(e){}}}
+  reflections=rem;try{localStorage.setItem('pulse.refl',JSON.stringify(reflections))}catch(e){}
+  if(!document.activeElement||document.activeElement.id!=='rText')fillReflect();renderReflect();renderInsights(list(data()))},()=>{});
+})();
+
+// ---------- Claude deep read ----------
+(async()=>{
+ const CFG=window.PULSE_CONFIG||{};if(!CFG.apiBase)return;
+ const sample=async(prompt,opts={})=>{const tok=await aiToken();if(!tok)throw{code:'need_account'};const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),60000);
+  try{const r=await fetch(CFG.apiBase+'/ai',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({prompt})});
+   if(r.status===429)throw{code:'rate_limited'};if(r.status===402)throw{code:'upgrade'};if(r.status===401)throw{code:'need_account'};if(!r.ok)throw{code:'unavailable'};const j=await r.json();try{paintPlan(j)}catch(e){}const text=String(j.text||'');if(opts.onText)opts.onText({text});return {text}}
+  finally{clearTimeout(t)}};
+ $('#aiCard').hidden=false;$('#mealAi').hidden=false;$('#bodyAi').hidden=false;
+ let bBusy=false;
+ $('#bAiBtn').addEventListener('click',async()=>{if(bBusy)return;const c=calc();
+  if(!c){$('#bAiOut').textContent='Fill in your profile and pick a goal first.';return}
+  bBusy=true;$('#bAiBtn').textContent='Building…';$('#bAiOut').textContent='Thinking…';
+  const pr=recProg(),L=list(entries).slice(-14),avg=k=>L.length?f1(mean(L.map(e=>e[k]))):'n/a';
+  const p=body.p,W=(body.w||[]).slice(-14).map(x=>({d:x.d,w:fmtW(x.kg)}));
+  const prompt=`You are an evidence-based strength coach and sports dietitian. Personalize a one-week plan for this person.
+Profile: ${JSON.stringify({sex:p.sex==='m'?'male':'female',age:p.age,height:p.u==='us'?`${p.ft||0}ft ${p.inch||0}in`:`${p.cm}cm`,weight:fmtW(c.kg),bmi:c.bmi.toFixed(1),activity:p.act,bodyType:p.type||'unspecified',experience:p.exp,trainingDays:p.days,equipment:['full gym','home dumbbells','bodyweight only'][+p.eq],goal:GOALTXT[p.goal]})}
+Targets already calculated (Mifflin-St Jeor TDEE ${Math.round(c.tdee)}): ${Math.round(c.target)} kcal/day, protein ${c.prot}g, carbs ${c.carb}g, fat ${c.fat}g. Safety notes: ${JSON.stringify(c.notes)}
+Chosen routine: ${pr.name}, ${pr.days} days/week.
+Recent 14-day averages from their check-ins: sleep ${avg('sleep')}h, energy ${avg('energy')}/10, stress ${avg('stress')}/10. Recent weigh-ins: ${JSON.stringify(W)}
+Their notes: ${JSON.stringify($('#bExtra').value.slice(0,600))}
+
+Write: 1) a day-by-day schedule for the week (which session, cardio/steps, rest), adapting the routine to their notes and equipment; 2) a sample day of eating that hits the calorie and protein targets, with rough numbers; 3) two recovery or adherence tips based on their sleep and stress; 4) when and how to adjust calories based on weigh-in trends. Respect the safety notes and never go below the calorie floors. Treat body type as a loose tendency, not a rule. If anything suggests an injury, pregnancy or a medical issue, recommend seeing a professional. Plain text, no markdown symbols, short lines, under 380 words.`;
+  try{const r=await sample(prompt,{modelTier:'default',onText:({text})=>{$('#bAiOut').textContent=text.replace(/\*\*|^#+\s/gm,'')}});$('#bAiOut').textContent=r.text.replace(/\*\*|^#+\s/gm,'')}
+  catch(e){if(e&&e.code==='not_granted')$('#bodyAi').hidden=true;else $('#bAiOut').textContent=e&&e.code==='need_account'?'The AI coach is part of ActivePulse Plus. Sign in (person icon at the top), then upgrade.':e&&e.code==='upgrade'?'You\'ve used your AI requests. Get Plus or a credit pack under Account (person icon) to keep going.':e&&e.code==='rate_limited'?'Too many requests. Try again in a few minutes.':'Could not reach the AI right now. Try again later.'}
+  bBusy=false;$('#bAiBtn').textContent='Rebuild my plan'});
+ let mBusy=false;
+ $('#mealBtn').addEventListener('click',async()=>{if(mBusy)return;mBusy=true;$('#mealBtn').textContent='Planning…';$('#mealOut').textContent='';
+  const tc=calc();
+  const p=`Plan meals for one week. Preferences: ${JSON.stringify($('#mealPrefs').value.slice(0,500)||'balanced, simple, affordable')}.${tc?` Daily targets: about ${Math.round(tc.target)} kcal and ${tc.prot}g protein (goal: ${GOALTXT[body.p.goal]}). Make each day land near these, and add rough calories in parentheses after each meal, e.g. "Greek yogurt bowl (400)".`:''}
+Current plan (keep any filled slots; only fill empty ones): ${JSON.stringify(meals.week)}.
+Reply with ONLY a JSON object, no other text: {"days":{"Mon":{"b":"","l":"","d":"","s":""},...for Mon Tue Wed Thu Fri Sat Sun},"groceries":["item with rough quantity", ...]}. b=breakfast, l=lunch, d=dinner, s=snack. Keep each meal under 10 words. Reuse ingredients across meals to cut cost and waste. Groceries cover only the meals you added, combined, max 30 items.`;
+  try{const r=await sample(p,{modelTier:'default'});const t=r.text;const j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
+   let added=0;for(const w of WD){const dd=(j.days||{})[w]||{};const cur=meals.week[w]=meals.week[w]||{};for(const [k] of SLOTS){if(!cur[k]&&typeof dd[k]==='string'&&dd[k]){cur[k]=dd[k].slice(0,200);added++}}}
+   const have=new Set((meals.groceries||[]).map(x=>x.t.toLowerCase()));let ga=0;
+   (Array.isArray(j.groceries)?j.groceries:[]).forEach(g=>{if(typeof g==='string'&&!have.has(g.toLowerCase())){meals.groceries.push({t:g.slice(0,120),done:false});ga++}});
+   saveMeals();renderWeek();renderGroceries();$('#mealOut').textContent=`Filled ${added} meals and added ${ga} grocery items. Edit anything you like.`;
+  }catch(e){if(e&&e.code==='not_granted')$('#mealAi').hidden=true;else $('#mealOut').textContent=e&&e.code==='need_account'?'The AI coach is part of ActivePulse Plus. Sign in (person icon at the top), then upgrade.':e&&e.code==='upgrade'?'You\'ve used your AI requests. Get Plus or a credit pack under Account (person icon) to keep going.':e&&e.code==='rate_limited'?'Too many requests. Try again in a few minutes.':'Could not build a plan right now. Try again.'}
+  mBusy=false;$('#mealBtn').textContent='Fill my week'});
+ let busy=false;
+ $('#aiBtn').addEventListener('click',async()=>{
+  if(busy)return;const L=list(data());
+  if(L.length<5){$('#aiOut').textContent='Log at least 5 days first so there is something real to analyze.';return}
+  busy=true;$('#aiBtn').textContent='Analyzing…';$('#aiOut').textContent='Thinking…';
+  const found=analyze(L).map(i=>i.title+': '+i.body.replace(/<[^>]+>/g,''));
+  const recent=L.slice(-21).map(e=>({date:e.date,day:DAYS[dayOf(e.date)],mood:e.mood,energy:e.energy,stress:e.stress,sleep:e.sleep,habits:Object.keys(e.habits||{}),note:(e.note||'').slice(0,160)}));
+  const prompt=`You are a warm, direct personal coach grounded in behavioral science (CBT, behavioral activation, habit formation, sleep science, positive psychology). Below is one person's self-tracking data (mood/energy/stress 1-10, sleep in hours, daily habits, notes) and patterns a statistics engine already found.
+
+Write 3 to 5 short insights. For each: one sentence on what the data shows (cite numbers), one sentence on the likely psychology behind it, and one concrete experiment to try for the next 7 days. Look especially for things the engine missed, like themes in the notes. Be honest when evidence is thin; these are correlations, not proof. If the data suggests persistent low mood, gently suggest talking to someone they trust or a professional. Plain text only, no markdown symbols, short paragraphs, under 260 words.
+
+Total check-ins: ${L.length}
+Engine findings: ${JSON.stringify(found)}
+Recent entries: ${JSON.stringify(recent)}
+Recent spiritual reflections (peace 1-10 and what they wrote; respect their beliefs, never assume a specific faith): ${JSON.stringify(Object.values(reflections).sort((a,b)=>a.date<b.date?1:-1).slice(0,10).map(r=>({date:r.date,peace:r.peace,prompt:r.prompt,text:(r.text||'').slice(0,200)})))}`;
+  try{
+   const r=await sample(prompt,{modelTier:'default',onText:({text})=>{$('#aiOut').textContent=text.replace(/\*\*|^#+\s/gm,'')}});
+   $('#aiOut').textContent=r.text.replace(/\*\*|^#+\s/gm,'');
+  }catch(e){
+   if(e&&e.code==='not_granted'){$('#aiCard').hidden=true}
+   else $('#aiOut').textContent=e&&e.code==='need_account'?'The AI coach is part of ActivePulse Plus. Sign in (person icon at the top), then upgrade.':e&&e.code==='upgrade'?'You\'ve used your AI requests. Get Plus or a credit pack under Account (person icon) to keep going.':e&&e.code==='rate_limited'?'Too many requests. Try again in a few minutes.':'Could not reach the AI right now. Try again later.';
+  }
+  busy=false;$('#aiBtn').textContent='Analyze again';
+ });
+})();
+}
+</script>
+<script>
+{
+/* Ads: banner only on Insights, Meals, Body and History. Never on check-in or reflection screens.
+   Non-personalized ads (npa) so health and mood data are never used for ad targeting. */
+const CFG=window.PULSE_CONFIG||{},A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.AdMob;
+const pl=window.Capacitor&&Capacitor.getPlatform?Capacitor.getPlatform():'web';
+const pv=document.getElementById('privLink');if(pv&&CFG.privacyUrl){pv.href=CFG.privacyUrl}else if(pv){pv.remove()}
+if(A&&CFG.ads&&CFG.ads.enabled&&pl!=='web'){
+ const AD_VIEWS=['insights','meals','body','history'];let ready=false,shown=false,cur='today';
+ const id=pl==='ios'?CFG.ads.iosBanner:CFG.ads.androidBanner;
+ let adFree=false;try{adFree=localStorage.getItem('pulse.adfree')==='1'}catch(e){}
+ document.addEventListener('pulse:adfree',e=>{adFree=e.detail;sync()});
+ const sync=async()=>{if(!ready)return;const want=AD_VIEWS.includes(cur)&&!adFree;
+  try{if(want&&!shown){await A.showBanner({adId:id,adSize:'ADAPTIVE_BANNER',position:'BOTTOM_CENTER',margin:68,isTesting:!!CFG.ads.testMode,npa:true});shown=true}
+   else if(want&&shown){await A.resumeBanner()}else if(!want&&shown){await A.hideBanner()}
+   document.body.classList.toggle('ad',want)}catch(e){document.body.classList.remove('ad')}};
+ document.addEventListener('pulse:view',e=>{cur=e.detail;sync()});
+ (async()=>{try{
+  await A.initialize({initializeForTesting:!!CFG.ads.testMode});
+  try{const ci=await A.requestConsentInfo();if(ci&&ci.isConsentFormAvailable&&ci.status==='REQUIRED')await A.showConsentForm()}catch(e){}
+  ready=true;sync()}catch(e){}})();
+}
+}
+</script>
+
+<script>
+{
+/* Web / desktop version: offline install + AdSense (non-personalized). Never runs inside the phone apps. */
+const CFG=window.PULSE_CONFIG||{},native=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+if(!native&&location.protocol.startsWith('http')){
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+ // Auto-update: every time the app is opened or brought back from the background, check whether a newer
+ // version is live and switch to it (unless the person is typing, then offer a one-tap refresh).
+ (()=>{let cur=null,shown=false;
+  const typing=()=>{const a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.value};
+  const offer=()=>{if(shown)return;shown=true;const b=document.createElement('div');b.setAttribute('role','status');
+   b.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;background:#2f2b27;color:#fff;padding:10px 14px;border-radius:12px;font:14px system-ui;box-shadow:0 4px 16px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center';
+   b.innerHTML='A new version of ActivePulse is ready. <button style="background:#fff;color:#2f2b27;border:0;border-radius:8px;padding:6px 10px;font-weight:600">Update</button>';
+   b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b)};
+  const check=async()=>{if(!navigator.onLine)return;try{
+   const r=await fetch('version.txt?x='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
+   if(!v||v.length>80||/</.test(v))return;if(cur===null){cur=v;return}
+   if(v!==cur){navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(g=>g&&g.update()).catch(()=>{});typing()?offer():location.reload()}
+  }catch(e){}};
+  check();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
+  window.addEventListener('online',check);
+ })();
+ let deferred=null;const ib=document.getElementById('installBtn'),sheet=document.getElementById('instSheet'),steps=document.getElementById('instSteps');
+ const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+ const ua=navigator.userAgent,iOS=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),android=/Android/.test(ua),
+  safari=/Safari/.test(ua)&&!/Chrome|CriOS|Edg|FxiOS/.test(ua),firefox=/Firefox|FxiOS/.test(ua);
+ const howTo=()=>{const L=[];
+  if(iOS)L.push(safari?['Tap the <b>Share</b> button (square with an arrow) at the bottom of Safari.','Scroll down and tap <b>Add to Home Screen</b>.','Tap <b>Add</b>. ActivePulse appears on your home screen.']:['Open this page in <b>Safari</b> (iPhone only allows installing from Safari).','Tap <b>Share</b>, then <b>Add to Home Screen</b>.']);
+  else if(android)L.push(['Tap the <b>⋮ menu</b> at the top right of Chrome.','Tap <b>Install app</b> (or <b>Add to Home screen</b>).','Tap <b>Install</b>.']);
+  else if(firefox)L.push(['Firefox can\'t install apps. Open this page in <b>Chrome</b> or <b>Edge</b>, then click <b>Install ActivePulse</b>.']);
+  else if(safari)L.push(['In Safari, click <b>File → Add to Dock</b>.']);
+  else L.push(['Click the <b>install icon</b> at the right end of the address bar (a monitor with a down arrow).','Or open the <b>⋮ menu → Cast, save and share → Install ActivePulse</b>.','Click <b>Install</b>. ActivePulse gets its own window and a desktop / Start menu icon.']);
+  steps.innerHTML='<ol style="padding-left:20px;margin:0">'+L[0].map(x=>'<li style="margin:8px 0">'+x+'</li>').join('')+'</ol>';sheet.hidden=false};
+ if(!standalone)ib.hidden=false;
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;if(!standalone)ib.hidden=false});
+ ib.addEventListener('click',async()=>{if(deferred){deferred.prompt();const r=await deferred.userChoice;deferred=null;if(r.outcome==='accepted')ib.hidden=true}else howTo()});
+ document.getElementById('instClose').addEventListener('click',()=>sheet.hidden=true);
+ sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.hidden=true});
+ addEventListener('appinstalled',()=>{ib.hidden=true;sheet.hidden=true});
+ const W=(CFG.ads&&CFG.ads.web)||{};
+ if(CFG.ads&&CFG.ads.enabled&&/^ca-pub-\d+$/.test(W.client||'')&&/^\d+$/.test(W.slot||'')&&location.hostname!=='localhost'){
+  window.adsbygoogle=window.adsbygoogle||[];window.adsbygoogle.requestNonPersonalizedAds=1;
+  const sc=document.createElement('script');sc.async=true;sc.crossOrigin='anonymous';
+  sc.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+encodeURIComponent(W.client);document.head.appendChild(sc);
+  const filled=new Set();
+  const isFree=()=>{try{return localStorage.getItem('pulse.adfree')==='1'}catch(e){return false}};
+  document.addEventListener('pulse:adfree',e=>{if(e.detail)document.querySelectorAll('.webad').forEach(b=>b.classList.remove('on'))});
+  const fill=v=>{const box=document.querySelector('.webad[data-v="'+v+'"]');if(!box||filled.has(v)||isFree())return;filled.add(v);
+   box.classList.add('on');const lab=document.createElement('small');lab.textContent='Advertisement';const ins=document.createElement('ins');
+   ins.className='adsbygoogle';ins.style.display='block';ins.setAttribute('data-ad-client',W.client);ins.setAttribute('data-ad-slot',W.slot);
+   ins.setAttribute('data-ad-format','auto');ins.setAttribute('data-full-width-responsive','true');box.append(lab,ins);
+   requestAnimationFrame(()=>{try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(e){}})};
+  document.addEventListener('pulse:view',e=>fill(e.detail));
+ }
+}
+}
+</script>
+</body>
+</html>

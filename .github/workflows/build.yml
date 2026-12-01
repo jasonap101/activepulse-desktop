@@ -1,0 +1,43 @@
+name: Build installers
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["package.json"]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+            file: dist/ActivePulse-Setup.exe
+          - os: macos-latest
+            target: --mac --universal
+            file: dist/ActivePulse.dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save electron electron-builder
+      - run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - id: v
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.version }}
+          name: ActivePulse ${{ steps.v.outputs.version }}
+          make_latest: true
+          files: ${{ matrix.file }}
+          body: |
+            Download ActivePulse for your computer. The app updates itself every time you open it.
+            Windows: ActivePulse-Setup.exe (if Windows shows "Windows protected your PC", click More info, then Run anyway).
+            Mac: ActivePulse.dmg (first launch: right-click the app in Applications, choose Open, then Open).
+            By installing you agree to the Terms of Use (https://activepulseapp.com/terms.html) and Privacy Policy (https://activepulseapp.com/privacy.html). 18+ only.

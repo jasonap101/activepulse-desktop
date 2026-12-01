@@ -1,0 +1,53 @@
+{
+  "name": "activepulse-desktop",
+  "productName": "ActivePulse",
+  "version": "1.1.0",
+  "description": "Daily check-ins, insights, meals, body goals and reflection.",
+  "author": "Jason Apsokardu",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "build": {
+    "appId": "com.pulse7920.app.desktop",
+    "productName": "ActivePulse",
+    "files": [
+      "main.js",
+      "app/**/*",
+      "build/icon.*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ActivePulse",
+      "runAfterFinish": true,
+      "license": "build/license.txt",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "ActivePulse-Setup.${ext}"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "build/icon.png",
+      "category": "public.app-category.healthcare-fitness",
+      "artifactName": "ActivePulse.${ext}"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "build/icon.png",
+      "category": "Utility",
+      "artifactName": "ActivePulse.${ext}"
+    }
+  }
+}
