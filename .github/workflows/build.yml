@@ -13,13 +13,13 @@ jobs:
         include:
           - os: windows-latest
             target: --win
-            file: dist/ActivePulse-Setup.exe
+            file: dist/Tendrise-Setup.exe
           - os: windows-latest
             target: --win appx
-            file: dist/ActivePulse-Store.appx
+            file: dist/Tendrise-Store.appx
           - os: macos-latest
             target: --mac --universal
-            file: dist/ActivePulse.dmg
+            file: dist/Tendrise.dmg
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -36,11 +36,11 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.v.outputs.version }}
-          name: ActivePulse ${{ steps.v.outputs.version }}
+          name: Tendrise ${{ steps.v.outputs.version }}
           make_latest: true
           files: ${{ matrix.file }}
           body: |
-            Download ActivePulse for your computer. The app updates itself every time you open it.
-            Windows: ActivePulse-Setup.exe (if Windows shows "Windows protected your PC", click More info, then Run anyway).
-            Mac: ActivePulse.dmg (first launch: right-click the app in Applications, choose Open, then Open).
-            By installing you agree to the Terms of Use (https://activepulseapp.com/terms.html) and Privacy Policy (https://activepulseapp.com/privacy.html). 18+ only.
+            Download Tendrise for your computer. The app updates itself every time you open it.
+            Windows: Tendrise-Setup.exe (if Windows shows "Windows protected your PC", click More info, then Run anyway).
+            Mac: Tendrise.dmg (first launch: right-click the app in Applications, choose Open, then Open).
+            By installing you agree to the Terms of Use (https://tendriseapp.com/terms.html) and Privacy Policy (https://tendriseapp.com/privacy.html). 18+ only.

@@ -1,7 +1,7 @@
 {
   "name": "activepulse-desktop",
-  "productName": "ActivePulse",
-  "version": "1.1.1",
+  "productName": "Tendrise",
+  "version": "1.2.0",
   "description": "Daily check-ins, insights, meals, body goals and reflection.",
   "author": "Jason Apsokardu",
   "main": "main.js",
@@ -11,7 +11,7 @@
   },
   "build": {
     "appId": "com.pulse7920.app.desktop",
-    "productName": "ActivePulse",
+    "productName": "Tendrise",
     "files": [
       "main.js",
       "app/**/*",
@@ -32,36 +32,36 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "ActivePulse",
+      "shortcutName": "Tendrise",
       "runAfterFinish": true,
       "license": "build/license.txt",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "artifactName": "ActivePulse-Setup.${ext}"
+      "artifactName": "Tendrise-Setup.${ext}"
     },
     "mac": {
       "target": "dmg",
       "icon": "build/icon.png",
       "category": "public.app-category.healthcare-fitness",
-      "artifactName": "ActivePulse.${ext}"
+      "artifactName": "Tendrise.${ext}"
     },
     "linux": {
       "target": "AppImage",
       "icon": "build/icon.png",
       "category": "Utility",
-      "artifactName": "ActivePulse.${ext}"
+      "artifactName": "Tendrise.${ext}"
     },
     "appx": {
       "identityName": "ActivePulse.ActivePulse",
       "publisher": "CN=D40F839E-100F-472E-ABE2-3DCB8BC526CB",
       "publisherDisplayName": "ActivePulse",
       "applicationId": "ActivePulse",
-      "displayName": "ActivePulse",
+      "displayName": "Tendrise",
       "backgroundColor": "#fafaf8",
       "languages": [
         "en-US"
       ],
-      "artifactName": "ActivePulse-Store.${ext}"
+      "artifactName": "Tendrise-Store.${ext}"
     }
   }
 }
