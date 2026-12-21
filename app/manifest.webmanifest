@@ -1,6 +1,6 @@
 {
-  "name": "ActivePulse",
-  "short_name": "ActivePulse",
+  "name": "Tendrise",
+  "short_name": "Tendrise",
   "description": "Daily check-ins, insights, meals, body goals and reflection.",
   "id": "./",
   "start_url": "./index.html",
