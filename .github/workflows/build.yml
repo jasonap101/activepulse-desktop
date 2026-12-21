@@ -17,7 +17,7 @@ jobs:
           - os: windows-latest
             target: --win appx
             file: dist/Tendrise-Store.appx
-          - os: macos-latest
+          - os: macos-15-intel
             target: --mac --universal
             file: dist/Tendrise.dmg
     runs-on: ${{ matrix.os }}
